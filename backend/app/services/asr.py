@@ -84,12 +84,12 @@ class GeminiASRProvider(ASRProvider):
     def __init__(self, mime_type: str = "audio/mp4") -> None:
         self.mime_type = mime_type
 
-    async def _discover_flash_model(self) -> str | None:
+    async def _discover_flash_models(self) -> list[str]:
         url = "https://generativelanguage.googleapis.com/v1beta/models"
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(url, headers={"x-goog-api-key": settings.clean_gemini_api_key})
             if resp.status_code >= 400:
-                return None
+                return []
             models = resp.json().get("models", [])
         candidates = [
             m.get("name", "").removeprefix("models/")
@@ -99,9 +99,20 @@ class GeminiASRProvider(ASRProvider):
             and "tts" not in m.get("name", "").lower()
             and "image" not in m.get("name", "").lower()
         ]
-        # Prefer stable non-lite 2.5 / 2.0 / 3 flash models first.
-        candidates.sort(key=lambda n: ("lite" in n, "preview" in n, "exp" in n, n))
-        return candidates[0] if candidates else None
+        # Prefer stable, non-lite, newest-version Flash models first (e.g. 3.8 before 2.5/2.0).
+        import re
+
+        def _score(name: str) -> tuple:
+            nums = tuple(int(x) for x in re.findall(r"\d+", name))
+            return (
+                "lite" not in name,
+                "preview" not in name and "exp" not in name,
+                nums,
+                name,
+            )
+
+        candidates.sort(key=_score, reverse=True)
+        return candidates
 
     async def _call_gemini(self, model: str, payload: dict) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -141,14 +152,21 @@ class GeminiASRProvider(ASRProvider):
         try:
             data = await self._call_gemini(settings.gemini_model, payload)
         except ASRError as exc:
-            if exc.status_code == 404:
-                alt = await self._discover_flash_model()
-                if alt and alt != settings.gemini_model:
-                    data = await self._call_gemini(alt, payload)
-                else:
-                    raise
-            else:
+            if exc.status_code != 404:
                 raise
+            last_exc = exc
+            for alt in await self._discover_flash_models():
+                if alt == settings.gemini_model:
+                    continue
+                try:
+                    data = await self._call_gemini(alt, payload)
+                    break
+                except ASRError as alt_exc:
+                    last_exc = alt_exc
+                    if alt_exc.status_code != 404:
+                        raise
+            else:
+                raise last_exc
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         return "".join(p.get("text", "") for p in parts).strip()
 
