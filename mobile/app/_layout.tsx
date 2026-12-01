@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { AppState, AppStateStatus } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, AppStateStatus, StyleSheet, Text, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -16,6 +16,7 @@ import { colors } from '../src/theme';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const [startupError, setStartupError] = useState<string | null>(null);
   const router = useRouter();
   const segments = useSegments();
 
@@ -25,7 +26,7 @@ export default function RootLayout() {
   const hydrate = useFinanceStore((s) => s.hydrate);
   const setLocked = useFinanceStore((s) => s.setLocked);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Nunito_400Regular: require('../assets/fonts/Nunito-Regular.ttf'),
     Nunito_500Medium: require('../assets/fonts/Nunito-Medium.ttf'),
     Nunito_600SemiBold: require('../assets/fonts/Nunito-SemiBold.ttf'),
@@ -36,14 +37,19 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    void hydrate();
+    void hydrate().catch((error: unknown) => {
+      console.error('ArthSaathi startup hydration failed', error);
+      setStartupError(error instanceof Error ? error.message : String(error));
+    });
   }, [hydrate]);
 
+  const appCanRender = (fontsLoaded || !!fontError) && ready;
+
   useEffect(() => {
-    if (fontsLoaded && ready) {
+    if (appCanRender || startupError) {
       void SplashScreen.hideAsync();
     }
-  }, [fontsLoaded, ready]);
+  }, [appCanRender, startupError]);
 
   // Re-lock on background + trigger sync queue on foreground & NetInfo reconnect
   useEffect(() => {
@@ -63,7 +69,7 @@ export default function RootLayout() {
 
   // Route guard: onboarding vs lock vs tabs
   useEffect(() => {
-    if (!fontsLoaded || !ready) return;
+    if (!appCanRender) return;
     const firstSegment = segments[0] as string | undefined;
     const inOnboarding = firstSegment === '(onboarding)';
     const inLock = firstSegment === 'lock';
@@ -75,10 +81,25 @@ export default function RootLayout() {
     } else if (onboardingDone === 1 && !isLocked && (inOnboarding || inLock)) {
       router.replace('/(tabs)' as never);
     }
-  }, [fontsLoaded, ready, onboardingDone, isLocked, segments, router]);
+  }, [appCanRender, onboardingDone, isLocked, segments, router]);
 
-  if (!fontsLoaded || !ready) {
-    return null;
+  if (startupError) {
+    return (
+      <View style={styles.startupState}>
+        <Text style={styles.startupTitle}>ArthSaathi couldn’t start</Text>
+        <Text style={styles.startupMessage}>{startupError}</Text>
+        <Text style={styles.startupHint}>Reload the page to try again.</Text>
+      </View>
+    );
+  }
+
+  if (!appCanRender) {
+    return (
+      <View style={styles.startupState}>
+        <ActivityIndicator color={colors.primary} />
+        <Text style={styles.startupHint}>Starting ArthSaathi…</Text>
+      </View>
+    );
   }
 
   return (
@@ -103,3 +124,30 @@ export default function RootLayout() {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({
+  startupState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    padding: 24,
+    backgroundColor: colors.background,
+  },
+  startupTitle: {
+    color: colors.textPrimary,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  startupMessage: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  startupHint: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+});
