@@ -26,8 +26,8 @@ class Settings(BaseSettings):
     twilio_from_number: str = ""
 
     # Requests per minute per client IP on /auth/* endpoints, and on everything else.
-    auth_rate_limit_per_min: int = 10
-    api_rate_limit_per_min: int = 240
+    auth_rate_limit_per_min: int = 30
+    api_rate_limit_per_min: int = 300
     max_request_bytes: int = 8 * 1024 * 1024
 
     asr_provider: str = "mock"  # mock | gemini | bhashini | sarvam

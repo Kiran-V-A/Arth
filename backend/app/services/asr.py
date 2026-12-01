@@ -1,7 +1,10 @@
 from abc import ABC, abstractmethod
 import base64
+import logging
 import httpx
 from app.config import settings
+
+log = logging.getLogger("arthsaathi.asr")
 
 
 class ASRProvider(ABC):
@@ -74,6 +77,15 @@ class GeminiASRProvider(ASRProvider):
     def __init__(self, mime_type: str = "audio/mp4") -> None:
         self.mime_type = mime_type
 
+    async def _call_gemini(self, model: str, payload: dict) -> dict:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+            if resp.status_code >= 400:
+                log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, resp.text[:300])
+            resp.raise_for_status()
+            return resp.json()
+
     async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
         if not settings.gemini_api_key:
             return await MockASRProvider().transcribe(audio_bytes, language)
@@ -83,7 +95,6 @@ class GeminiASRProvider(ASRProvider):
             "Write Kannada words in Latin script (Kanglish) and numbers as digits when spoken as numbers. "
             "Return ONLY the transcript text, nothing else. If there is no speech, return an empty string."
         )
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
         payload = {
             "contents": [
                 {
@@ -96,10 +107,13 @@ class GeminiASRProvider(ASRProvider):
             ],
             "generationConfig": {"temperature": 0.0},
         }
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
-            resp.raise_for_status()
-            data = resp.json()
+        try:
+            data = await self._call_gemini(settings.gemini_model, payload)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (400, 404) and settings.gemini_model != "gemini-2.0-flash":
+                data = await self._call_gemini("gemini-2.0-flash", payload)
+            else:
+                raise
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         return "".join(p.get("text", "") for p in parts).strip()
 

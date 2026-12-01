@@ -237,7 +237,16 @@ def test_otp_brute_force_lockout(real_otp_mode):
     assert r.status_code == 429
 
 
-def test_otp_request_throttled_per_phone(real_otp_mode):
+def test_otp_request_throttled_per_phone(real_otp_mode, monkeypatch):
+    monkeypatch.setattr(settings, "otp_delivery", "twilio")
+    monkeypatch.setattr(settings, "twilio_account_sid", "ACtest")
+    monkeypatch.setattr(settings, "twilio_auth_token", "tok")
+    monkeypatch.setattr(settings, "twilio_from_number", "+1000")
+
+    async def _noop_sms(_phone: str, _code: str) -> None:
+        return None
+
+    monkeypatch.setattr("app.main.send_otp_sms", _noop_sms)
     for _ in range(3):
         assert client.post("/api/auth/request-otp", json={"phone": "9000000001"}).status_code == 200
     assert client.post("/api/auth/request-otp", json={"phone": "9000000001"}).status_code == 429

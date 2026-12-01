@@ -126,8 +126,12 @@ async def auth_request_otp(body: OtpRequest, request: Request, db: Session = Dep
     if not phone:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid phone number")
 
-    # Per-phone throttle (in addition to the per-IP limit) to stop SMS pumping / OTP flooding.
-    ok, retry = limiter.allow(f"otp-phone:{phone}", 3, window=600)
+    # Per-phone throttle to stop SMS pumping; in demo mode scope by IP with a higher cap
+    # so multiple judges/testers using the shared demo phone don't lock each other out.
+    if settings.otp_delivery == "demo":
+        ok, retry = limiter.allow(f"otp-demo:{client_ip(request)}:{phone}", 20, window=600)
+    else:
+        ok, retry = limiter.allow(f"otp-phone:{phone}", 3, window=600)
     if not ok:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
