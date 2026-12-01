@@ -116,17 +116,21 @@ class GeminiASRProvider(ASRProvider):
 
     async def _call_gemini(self, model: str, payload: dict) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.clean_gemini_api_key})
-            if resp.status_code >= 400:
-                err_msg = ""
-                try:
-                    err_msg = str(resp.json().get("error", {}).get("message", ""))[:180]
-                except Exception:
-                    err_msg = resp.text[:180]
-                log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, err_msg)
-                raise ASRError(resp.status_code, err_msg or "Gemini request failed")
-            return resp.json()
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.clean_gemini_api_key})
+        except httpx.TimeoutException:
+            log.warning("Gemini ASR %s timed out", model)
+            raise ASRError(504, f"{model} timed out") from None
+        if resp.status_code >= 400:
+            err_msg = ""
+            try:
+                err_msg = str(resp.json().get("error", {}).get("message", ""))[:180]
+            except Exception:
+                err_msg = resp.text[:180]
+            log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, err_msg)
+            raise ASRError(resp.status_code, err_msg or "Gemini request failed")
+        return resp.json()
 
     async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
         if not settings.clean_gemini_api_key:
@@ -152,18 +156,20 @@ class GeminiASRProvider(ASRProvider):
         try:
             data = await self._call_gemini(settings.gemini_model, payload)
         except ASRError as exc:
-            if exc.status_code not in (404, 429, 500, 503):
+            if exc.status_code not in (404, 429, 500, 503, 504):
                 raise
             last_exc = exc
+            tried = 0
             for alt in await self._discover_flash_models():
                 if alt == settings.gemini_model:
                     continue
+                tried += 1
                 try:
                     data = await self._call_gemini(alt, payload)
                     break
                 except ASRError as alt_exc:
                     last_exc = alt_exc
-                    if alt_exc.status_code not in (404, 429, 500, 503):
+                    if alt_exc.status_code not in (404, 429, 500, 503, 504) or tried >= 4:
                         raise
             else:
                 raise last_exc
