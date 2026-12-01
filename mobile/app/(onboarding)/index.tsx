@@ -34,15 +34,20 @@ const OCCUPATIONS: { id: OccupationType; icon: string }[] = [
 
 const PAYOUTS: PayoutFrequency[] = ['daily', 'weekly', 'biweekly', 'monthly'];
 
+const DEMO_PHONE = '9845012345';
+const DEMO_OTP = '123456';
+
 export default function OnboardingScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const existingUser = useFinanceStore((s) => s.user);
   const setLanguage = useFinanceStore((s) => s.setLanguage);
   const completeOnboarding = useFinanceStore((s) => s.completeOnboarding);
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [lang, setLang] = useState<LanguageCode>(i18n.language === 'kn' ? 'kn' : 'en');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(existingUser?.name ?? '');
+  const [phone, setPhone] = useState(existingUser?.phone ?? '');
   const [verificationId, setVerificationId] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -60,8 +65,20 @@ export default function OnboardingScreen() {
     await setLanguage(next);
   };
 
+  const handleUseDemoPhone = () => {
+    setError(null);
+    setPhone(DEMO_PHONE);
+    if (!name.trim()) {
+      setName(lang === 'kn' ? 'ರಮೇಶ್' : 'Ramesh');
+    }
+  };
+
   const handleSendOtp = async () => {
     setError(null);
+    if (!name.trim()) {
+      setError(t('onboarding.invalidName'));
+      return;
+    }
     try {
       const auth = getAuthProvider();
       const res = await auth.sendOtp(phone);
@@ -94,7 +111,8 @@ export default function OnboardingScreen() {
     const dueDate = `${dueDt.getFullYear()}-${String(dueDt.getMonth() + 1).padStart(2, '0')}-${String(dueDt.getDate()).padStart(2, '0')}`;
 
     await completeOnboarding({
-      phone: phone.replace(/\D/g, '') || '9845000000',
+      name: name.trim(),
+      phone: phone.replace(/\D/g, '') || DEMO_PHONE,
       occupation,
       payoutFrequency,
       language: lang,
@@ -179,27 +197,78 @@ export default function OnboardingScreen() {
 
           {step === 2 && (
             <View style={styles.card}>
-              <View style={styles.iconBadge}>
-                <MaterialCommunityIcons name="cellphone-key" size={36} color={colors.primary} />
-              </View>
+              <Image
+                source={require('@/assets/images/logo.png')}
+                style={styles.brandLogoSmall}
+                accessibilityLabel={t('app.name')}
+              />
               <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {verificationId ? t('onboarding.otpTitle') : t('onboarding.phoneTitle')}
               </Text>
               <Text style={[styles.sub, { fontFamily: getFontFamily(lang, 'regular') }]}>
-                {t('onboarding.phoneSub')}
+                {verificationId
+                  ? t('onboarding.sentToPhone', { phone: phone.replace(/\D/g, '') })
+                  : t('onboarding.phoneSub')}
               </Text>
 
               {!verificationId ? (
                 <>
+                  <Text style={[styles.label, { fontFamily: getFontFamily(lang, 'semibold') }]}>
+                    {t('onboarding.nameLabel')}
+                  </Text>
                   <TextInput
                     style={styles.input}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    placeholder={t('onboarding.phonePlaceholder')}
+                    autoCapitalize="words"
+                    placeholder={t('onboarding.namePlaceholder')}
                     placeholderTextColor={colors.textMuted}
-                    value={phone}
-                    onChangeText={setPhone}
+                    value={name}
+                    onChangeText={(val) => {
+                      setName(val);
+                      if (error) setError(null);
+                    }}
                   />
+
+                  <Text style={[styles.label, { fontFamily: getFontFamily(lang, 'semibold') }]}>
+                    {t('onboarding.phoneLabel')}
+                  </Text>
+                  <View style={styles.phoneInputRow}>
+                    <View style={styles.countryCodeBox}>
+                      <Text style={styles.countryCodeText}>+91</Text>
+                    </View>
+                    <TextInput
+                      style={[styles.input, styles.flex]}
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      placeholder={t('onboarding.phonePlaceholder')}
+                      placeholderTextColor={colors.textMuted}
+                      value={phone}
+                      onChangeText={(val) => {
+                        setPhone(val.replace(/\D/g, ''));
+                        if (error) setError(null);
+                      }}
+                    />
+                  </View>
+
+                  <Pressable
+                    style={styles.demoChip}
+                    onPress={handleUseDemoPhone}
+                    accessibilityRole="button"
+                  >
+                    <MaterialCommunityIcons
+                      name="account-check-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                    <Text
+                      style={[
+                        styles.demoChipText,
+                        { fontFamily: getFontFamily(lang, 'semibold') },
+                      ]}
+                    >
+                      {t('onboarding.useDemoPhone')}
+                    </Text>
+                  </Pressable>
+
                   {error && <Text style={styles.errorText}>{error}</Text>}
                   <Pressable
                     style={styles.primaryBtn}
@@ -211,18 +280,57 @@ export default function OnboardingScreen() {
                     >
                       {t('onboarding.sendOtp')}
                     </Text>
+                    <MaterialCommunityIcons name="arrow-right" size={20} color={colors.onPrimary} />
                   </Pressable>
                 </>
               ) : (
                 <>
+                  <View style={styles.demoOtpBox}>
+                    <View style={styles.demoOtpInfo}>
+                      <MaterialCommunityIcons
+                        name="shield-key-outline"
+                        size={20}
+                        color={colors.primary}
+                      />
+                      <Text
+                        style={[
+                          styles.demoOtpText,
+                          { fontFamily: getFontFamily(lang, 'bold') },
+                        ]}
+                      >
+                        {t('onboarding.demoOtpBanner')}
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={styles.autofillPill}
+                      onPress={() => {
+                        setOtp(DEMO_OTP);
+                        setError(null);
+                      }}
+                      accessibilityRole="button"
+                    >
+                      <Text
+                        style={[
+                          styles.autofillText,
+                          { fontFamily: getFontFamily(lang, 'bold') },
+                        ]}
+                      >
+                        {t('onboarding.autofillOtp')}
+                      </Text>
+                    </Pressable>
+                  </View>
+
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, styles.otpInput]}
                     keyboardType="number-pad"
                     maxLength={6}
                     placeholder={t('onboarding.otpPlaceholder')}
                     placeholderTextColor={colors.textMuted}
                     value={otp}
-                    onChangeText={setOtp}
+                    onChangeText={(val) => {
+                      setOtp(val.replace(/\D/g, ''));
+                      if (error) setError(null);
+                    }}
                   />
                   {error && <Text style={styles.errorText}>{error}</Text>}
                   <Pressable
@@ -230,18 +338,36 @@ export default function OnboardingScreen() {
                     onPress={() => void handleVerifyOtp()}
                     accessibilityRole="button"
                   >
+                    <MaterialCommunityIcons
+                      name="check-circle-outline"
+                      size={20}
+                      color={colors.onPrimary}
+                    />
                     <Text
                       style={[styles.primaryBtnText, { fontFamily: getFontFamily(lang, 'bold') }]}
                     >
                       {t('onboarding.verifyOtp')}
                     </Text>
                   </Pressable>
+
+                  <Pressable
+                    style={styles.secondaryBtn}
+                    onPress={() => {
+                      setVerificationId(null);
+                      setOtp('');
+                      setError(null);
+                    }}
+                  >
+                    <Text style={styles.secondaryBtnText}>{t('onboarding.changeNumber')}</Text>
+                  </Pressable>
                 </>
               )}
 
-              <Pressable style={styles.secondaryBtn} onPress={() => setStep(1)}>
-                <Text style={styles.secondaryBtnText}>{t('common.back')}</Text>
-              </Pressable>
+              {!verificationId && (
+                <Pressable style={styles.secondaryBtn} onPress={() => setStep(1)}>
+                  <Text style={styles.secondaryBtnText}>{t('common.back')}</Text>
+                </Pressable>
+              )}
             </View>
           )}
 
@@ -419,20 +545,91 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignSelf: 'center',
   },
+  brandLogoSmall: {
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+    alignSelf: 'center',
+  },
   brandName: {
     fontSize: typography.sizes.lg,
     color: colors.primary,
     textAlign: 'center',
     marginTop: -spacing.xs,
   },
-  iconBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.full,
-    backgroundColor: colors.primaryLight,
+  phoneInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  countryCodeBox: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
-    alignSelf: 'center',
+  },
+  countryCodeText: {
+    fontSize: typography.sizes.md,
+    fontFamily: typography.fontBold,
+    color: colors.textPrimary,
+  },
+  demoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radii.md,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: spacing.md,
+  },
+  demoChipText: {
+    fontSize: typography.sizes.sm,
+    color: colors.primary,
+  },
+  demoOtpBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  demoOtpInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flex: 1,
+  },
+  demoOtpText: {
+    fontSize: typography.sizes.sm,
+    color: colors.primary,
+  },
+  autofillPill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  autofillText: {
+    fontSize: typography.sizes.xs,
+    color: colors.onPrimary,
+  },
+  otpInput: {
+    textAlign: 'center',
+    letterSpacing: 8,
+    fontSize: typography.sizes.xl,
   },
   heading: {
     fontSize: typography.sizes.xl,

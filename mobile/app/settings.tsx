@@ -34,6 +34,7 @@ export default function SettingsScreen() {
   const transactions = useFinanceStore((s) => s.transactions);
   const updateSettings = useFinanceStore((s) => s.updateSettings);
   const loadDemoData = useFinanceStore((s) => s.loadDemoData);
+  const logout = useFinanceStore((s) => s.logout);
   const deleteAllData = useFinanceStore((s) => s.deleteAllData);
 
   const [goalText, setGoalText] = useState(String(Math.round(settings.emergencyGoalPaise / 100)));
@@ -265,6 +266,24 @@ export default function SettingsScreen() {
             <Text style={[styles.rowLabel, { fontFamily: getFontFamily(lang, 'bold') }]}>
               {t('settings.syncNow')}
             </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+        </Pressable>
+
+        <Pressable
+          style={styles.actionCard}
+          onPress={() => {
+            void logout().then(() => {
+              router.replace('/(onboarding)' as never);
+            });
+          }}
+        >
+          <MaterialCommunityIcons name="logout" size={24} color={colors.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.rowLabel, { fontFamily: getFontFamily(lang, 'bold') }]}>
+              {t('settings.logout')}
+            </Text>
+            <Text style={styles.rowSub}>{t('settings.logoutSub')}</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
         </Pressable>

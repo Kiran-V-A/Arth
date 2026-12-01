@@ -21,6 +21,7 @@ import { dbRepo } from '../db/repositories';
 import { BillRow, SettingsRow, TransactionRow, UserRow } from '../db/schema';
 import { DemoPersona, seedDemoPersona } from '../db/seedDemo';
 import { setAppLanguage } from '../i18n';
+import { getAuthProvider } from '../services/auth';
 
 function mapTx(row: TransactionRow): CoreTransaction {
   return {
@@ -98,6 +99,7 @@ interface FinanceState {
   setLocked: () => void;
   setBackendForecast: (forecast: ForecastResult | null) => void;
   loadDemoData: (persona: DemoPersona) => Promise<void>;
+  logout: () => Promise<void>;
   deleteAllData: () => Promise<void>;
 }
 
@@ -257,6 +259,12 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
     await setAppLanguage(lang);
     set({ ...snap, ready: true, isLocked: false });
+  },
+
+  logout: async () => {
+    await getAuthProvider().signOut();
+    const updated = await dbRepo.updateSettings({ onboardingDone: 0 });
+    set({ settings: updated, isLocked: false });
   },
 
   deleteAllData: async () => {
