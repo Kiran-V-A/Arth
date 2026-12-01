@@ -152,7 +152,7 @@ class GeminiASRProvider(ASRProvider):
         try:
             data = await self._call_gemini(settings.gemini_model, payload)
         except ASRError as exc:
-            if exc.status_code != 404:
+            if exc.status_code not in (404, 429, 500, 503):
                 raise
             last_exc = exc
             for alt in await self._discover_flash_models():
@@ -163,7 +163,7 @@ class GeminiASRProvider(ASRProvider):
                     break
                 except ASRError as alt_exc:
                     last_exc = alt_exc
-                    if alt_exc.status_code != 404:
+                    if alt_exc.status_code not in (404, 429, 500, 503):
                         raise
             else:
                 raise last_exc
