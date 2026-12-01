@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f1e7">
+  <meta name="description" content="An animated walkthrough of the core algorithms behind ArthSaathi.">
+  <title>How ArthSaathi Works — Core Algorithms</title>
+  <style>
+    :root {
+      --paper: #f7f1e7; --ink: #161616; --teal: #0d5c63;
+      --lime: #d9f36a; --orange: #ff7855; --blue: #95dff1; --white: #fffdf8;
+      --border: 3px solid var(--ink); --shadow: 7px 7px 0 var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    a:focus-visible { outline: 4px solid var(--orange); outline-offset: 4px; }
+    .wrap { width: min(1080px, calc(100% - 36px)); margin: 0 auto; }
+    header { border-bottom: var(--border); padding: 18px 0; }
+    .nav { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 950; letter-spacing: -.04em; }
+    .mark { width: 42px; height: 42px; display: grid; place-items: center; background: var(--lime); border: var(--border); box-shadow: 3px 3px 0 var(--ink); font-size: 1.2rem; }
+    nav { display: flex; gap: 17px; flex-wrap: wrap; font-size: .88rem; font-weight: 800; }
+    .hero { padding: 74px 0 54px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 44px; align-items: center; }
+    .eyebrow { background: var(--orange); border: 2px solid var(--ink); display: inline-block; padding: 7px 11px; text-transform: uppercase; letter-spacing: .09em; font-size: .75rem; font-weight: 900; transform: rotate(-2deg); }
+    h1 { font-size: clamp(2.9rem, 7vw, 5.8rem); line-height: .92; letter-spacing: -.075em; margin: 21px 0; }
+    .hero p { max-width: 620px; font-size: 1.12rem; line-height: 1.65; }
+    .hero-art { position: relative; min-height: 260px; padding: 26px; background: var(--teal); border: var(--border); box-shadow: var(--shadow); color: white; transform: rotate(1deg); overflow: hidden; }
+    .hero-art::after { content: "f(x)"; position: absolute; right: 12px; bottom: -42px; font-size: 9rem; font-weight: 950; color: #ffffff14; transform: rotate(-12deg); }
+    .hero-art h2 { font-size: 1rem; margin: 0; }
+    .hero-money { font-size: 3.9rem; font-weight: 950; letter-spacing: -.07em; margin-top: 25px; }
+    .hero-sub { opacity: .88; }
+    .hero-line { height: 17px; border: 2px solid white; margin-top: 25px; position: relative; }
+    .hero-line span { display: block; width: 67%; height: 100%; background: var(--lime); animation: grow 1.2s ease-out both; }
+    .hero-tag { position: absolute; top: 15px; right: 16px; color: var(--ink); background: var(--lime); border: 2px solid var(--ink); padding: 5px 8px; font-size: .68rem; font-weight: 900; text-transform: uppercase; }
+    .intro-note { border-left: 6px solid var(--orange); background: #fff9; padding: 10px 14px; font-size: .88rem !important; }
+    main { padding-bottom: 70px; }
+    .section { padding-top: 38px; scroll-margin-top: 20px; }
+    .head { display: flex; gap: 16px; align-items: flex-start; margin: 24px 0; }
+    .index { flex: 0 0 48px; height: 48px; display: grid; place-items: center; border: var(--border); background: var(--lime); box-shadow: 3px 3px var(--ink); font-weight: 950; }
+    h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.8rem); letter-spacing: -.06em; line-height: 1; }
+    .lede { margin: 8px 0 0; line-height: 1.55; color: #414141; max-width: 760px; }
+    .panel { background: var(--white); border: var(--border); box-shadow: var(--shadow); padding: clamp(18px, 3vw, 28px); margin-bottom: 24px; }
+    .panel.lime { background: var(--lime); }
+    .panel.blue { background: var(--blue); }
+    .panel.orange { background: #ffb397; }
+    .split { display: grid; grid-template-columns: 1.05fr .95fr; gap: 24px; align-items: center; }
+    .equation { background: var(--ink); color: var(--lime); padding: 15px; font: 700 .98rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .steps { display: grid; gap: 10px; }
+    .step { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 2px solid var(--ink); background: white; padding: 13px 15px; font-weight: 800; animation: enter .55s both; }
+    .step:nth-child(2) { animation-delay: .18s; }
+    .step:nth-child(3) { animation-delay: .36s; }
+    .step:nth-child(4) { animation-delay: .54s; background: var(--lime); }
+    .step strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .down { text-align: center; font-size: 1.4rem; font-weight: 950; line-height: .75; }
+    .result { display: inline-block; background: var(--orange); border: 2px solid var(--ink); padding: 3px 8px; }
+    .small { font-size: .9rem; line-height: 1.6; }
+    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    h3 { font-size: 1.2rem; margin: 0 0 11px; letter-spacing: -.03em; }
+    p, li { line-height: 1.62; }
+    ul { padding-left: 20px; }
+    li + li { margin-top: 6px; }
+    .source { font: .82rem ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .chart { display: flex; align-items: end; gap: 9px; height: 142px; padding: 14px 14px 0; border: 2px solid var(--ink); background: white; }
+    .bar { flex: 1; min-width: 10px; height: var(--h); background: var(--teal); border: 2px solid var(--ink); transform-origin: bottom; animation: rise .85s cubic-bezier(.2,.75,.2,1) both; }
+    .bar:nth-child(2n) { background: var(--orange); animation-delay: .12s; }
+    .bar:nth-child(3n) { background: var(--lime); animation-delay: .24s; }
+    .axis { display: flex; justify-content: space-between; font-size: .75rem; font-weight: 800; padding: 7px 2px 0; }
+    .rail { display: grid; gap: 10px; }
+    .rail-item { border: 2px solid var(--ink); background: white; padding: 12px; font-weight: 780; animation: enter .6s both; }
+    .rail-item:nth-child(2) { animation-delay: .12s; }
+    .rail-item:nth-child(3) { animation-delay: .24s; }
+    .rail-item:nth-child(4) { animation-delay: .36s; background: var(--lime); }
+    .tokens { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+    .token { background: white; border: 2px solid var(--ink); padding: 7px 10px; font-weight: 850; animation: pop .5s both; }
+    .token:nth-child(2) { animation-delay: .12s; }
+    .token:nth-child(3) { animation-delay: .24s; }
+    .token:nth-child(4) { animation-delay: .36s; }
+    .caution { margin: 18px 0 0; padding: 15px 18px; background: #fff4bf; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+    .caution strong { display: block; margin-bottom: 5px; }
+    .architecture { background: var(--ink); color: white; padding: 20px; border: var(--border); box-shadow: var(--shadow); }
+    .layer { background: var(--blue); color: var(--ink); border: 2px solid var(--ink); padding: 12px; text-align: center; font-weight: 850; }
+    .layer:nth-of-type(3n) { background: var(--lime); }
+    .arrow { text-align: center; font-size: 1.3rem; font-weight: 900; }
+    footer { border-top: var(--border); padding: 25px 0 40px; }
+    .foot { display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; font-size: .88rem; }
+    @keyframes enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pop { 0% { opacity: 0; transform: scale(.8) rotate(-3deg); } 75% { transform: scale(1.04) rotate(1deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+    @keyframes rise { from { transform: scaleY(.08); opacity: .35; } to { transform: scaleY(1); opacity: 1; } }
+    @keyframes grow { from { width: 0; } to { width: 67%; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    @media (max-width: 760px) {
+      .hero, .split, .two { grid-template-columns: 1fr; }
+      .hero { padding-top: 48px; }
+      .nav { align-items: flex-start; flex-direction: column; }
+      nav { gap: 10px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top"><span class="mark" aria-hidden="true">₹</span> ArthSaathi · <span lang="kn">ಅರ್ಥಸಾಥಿ</span></a>
+      <nav aria-label="Algorithm sections">
+        <a href="master-algorithm.html">Master user path</a>
+        <a href="#safe">Safe-to-Spend</a>
+        <a href="#forecast">Forecast</a>
+        <a href="#simulation">Simulator</a>
+        <a href="#parsing">Voice &amp; SMS</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <div>
+        <span class="eyebrow">Inside the core engine</span>
+        <h1>How ArthSaathi thinks.</h1>
+        <p>A visual walkthrough of the algorithms that turn balances, bills, and transaction history into practical daily guidance.</p>
+        <p class="intro-note"><strong>Note:</strong> These are deterministic planning tools, not financial advice. The sample values below are illustrative. Estimates are only as complete as the information entered.</p>
+      </div>
+      <aside class="hero-art" aria-label="Illustrative sample Safe-to-Spend result">
+        <span class="hero-tag">Sample calculation</span>
+        <h2>Safe-to-Spend today</h2>
+        <div class="hero-money">₹357</div>
+        <div class="hero-sub">per day · based on the example below</div>
+        <div class="hero-line" aria-hidden="true"><span></span></div>
+      </aside>
+    </section>
+
+    <section class="section" id="safe">
+      <div class="head"><span class="index">01</span><div><h2>Safe-to-Spend</h2><p class="lede">Protect upcoming commitments first, preserve the emergency goal, then divide the remainder across the planning horizon.</p></div></div>
+      <div class="panel split">
+        <div>
+          <h3>Four steps from balance to guidance</h3>
+          <div class="steps">
+            <div class="step"><span>Cash + UPI balance</span><strong>₹12,500</strong></div>
+            <div class="step"><span>Subtract unpaid bills in window</span><strong>− ₹5,500</strong></div>
+            <div class="step"><span>Subtract emergency goal</span><strong>− ₹2,000</strong></div>
+            <div class="step"><span>Divide remaining ₹5,000 by 14 days</span><strong class="result">₹357/day</strong></div>
+          </div>
+        </div>
+        <div>
+          <div class="equation">daily safe amount = max(0, floor((liquid balance − committed bills − emergency goal) / horizon days))</div>
+          <p class="small">This example assumes one unpaid ₹5,500 bill inside the 14-day window, no other bill obligations, and a ₹2,000 emergency goal. The calculation uses integer paise and rounds down so the daily amount does not exceed the available remainder.</p>
+          <p class="source">Code: <a href="../mobile/src/core/safeToSpend.ts">safeToSpend.ts</a> · thresholds: <a href="../mobile/src/core/config.ts">config.ts</a></p>
+        </div>
+      </div>
+      <div class="two">
+        <article class="panel lime">
+          <h3>Bill ring-fencing</h3>
+          <ul>
+            <li>Unpaid bills due today, overdue, or within the lookahead window count as full obligations.</li>
+            <li>Reserves already locked for unpaid bills outside that window are also removed from free liquidity.</li>
+            <li>Paid bills are skipped; a bill’s reserve is capped at its amount.</li>
+          </ul>
+        </article>
+        <article class="panel">
+          <h3>Status labels</h3>
+          <ul>
+            <li><strong>Red:</strong> liquid balance is below bills in the window, or the daily safe amount is zero.</li>
+            <li><strong>Amber:</strong> the daily amount is below ₹300, or post-bill money is below the emergency goal.</li>
+            <li><strong>Green:</strong> neither risk condition applies.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="forecast">
+      <div class="head"><span class="index">02</span><div><h2>On-device income forecast</h2><p class="lede">The simple forecast looks for repeated patterns in the user’s own income history. It does not assume every weekday earns the same amount.</p></div></div>
+      <div class="panel split">
+        <div>
+          <div class="rail">
+            <div class="rail-item">1 · Keep positive income records; group them by date.</div>
+            <div class="rail-item">2 · Count distinct days. Fewer than 7 → “not enough history.”</div>
+            <div class="rail-item">3 · Bucket daily totals by weekday.</div>
+            <div class="rail-item">4 · Estimate each coming day and show a min / expected / max range.</div>
+          </div>
+          <p class="source">Code: <a href="../mobile/src/core/forecaster.ts">forecaster.ts</a></p>
+        </div>
+        <div>
+          <h3>Illustrative weekday income buckets</h3>
+          <div class="chart" role="img" aria-label="Animated illustrative bar chart showing different income levels by weekday">
+            <span class="bar" style="--h:48%"></span><span class="bar" style="--h:72%"></span>
+            <span class="bar" style="--h:58%"></span><span class="bar" style="--h:90%"></span>
+            <span class="bar" style="--h:66%"></span><span class="bar" style="--h:80%"></span>
+            <span class="bar" style="--h:40%"></span>
+          </div>
+          <div class="axis"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <p class="small">Bar heights are decorative sample data, not a forecast for a real person. Two or more observations for a weekday use that weekday’s average and observed low/high. One observation is blended with the overall average. An unseen weekday uses the overall average with a wider range.</p>
+        </div>
+      </div>
+      <div class="caution"><strong>Confidence is based on history length</strong>7–13 distinct income days → low; 14–20 → medium; 21 or more → high. “High” describes the code’s history-length label, not a guarantee that the forecast will be accurate.</div>
+    </section>
+
+    <section class="section" id="simulation">
+      <div class="head"><span class="index">03</span><div><h2>Resilience simulator</h2><p class="lede">A deterministic “what if?” calculator estimates runway, shortfall, and the effect of changing a few daily assumptions.</p></div></div>
+      <div class="panel orange">
+        <div class="two">
+          <div>
+            <h3>Build the daily burn rate</h3>
+            <div class="equation">daily burn = average daily expense + (upcoming 30-day bills / 30)</div>
+            <p>Expense history has a minimum ₹100/day guard. If there is no history, the current defaults are ₹350/day expense and ₹750/day income.</p>
+          </div>
+          <div>
+            <h3>Run the scenario</h3>
+            <ul>
+              <li>Current runway = liquid balance ÷ daily burn.</li>
+              <li>Work-loss input is capped at 15 days; the calculation estimates missed income and balance pressure.</li>
+              <li>Expense reduction changes the daily expense portion, then the simulator calculates an adjusted runway and zero-balance date.</li>
+              <li>Daily micro-savings are projected at 30, 60, and 90 days, then divided by daily burn to estimate extra runway.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="caution"><strong>How to present the result</strong>The output is a simplified scenario using fixed averages. It does not model every future transaction or guarantee a real zero-balance date. Try several assumptions and explain what changed.</div>
+        <p class="source">Code: <a href="../mobile/src/core/simulator.ts">simulator.ts</a> · defaults: <a href="../mobile/src/core/config.ts">config.ts</a></p>
+      </div>
+    </section>
+
+    <section class="section" id="parsing">
+      <div class="head"><span class="index">04</span><div><h2>Voice &amp; SMS parsing</h2><p class="lede">Parsers transform words or message text into a draft transaction. The person reviews the fields before saving.</p></div></div>
+      <div class="two">
+        <article class="panel blue">
+          <h3>Voice: Kanglish, Kannada, English</h3>
+          <p>For the mock/offline voice path, a transcript is checked for a numeric amount or supported number words, then keywords estimate transaction type, category, and payment mode.</p>
+          <div class="tokens" aria-label="Example voice phrase broken into detected fields">
+            <span class="token">“Petrol” → fuel</span>
+            <span class="token">“nooru ippathu” → ₹120</span>
+            <span class="token">“kharchu” → expense</span>
+            <span class="token">“cash” → cash</span>
+          </div>
+          <p>A simple confidence score adds weight for detecting amount, transaction type, and category. Missing amount or low confidence triggers manual review.</p>
+          <p class="source">Code: <a href="../mobile/src/core/voiceParserMock.ts">voiceParserMock.ts</a></p>
+        </article>
+        <article class="panel lime">
+          <h3>SMS: filter, detect, extract</h3>
+          <div class="rail">
+            <div class="rail-item">1 · Ignore OTP, promotional, and non-transaction messages.</div>
+            <div class="rail-item">2 · Look for debit or credit language.</div>
+            <div class="rail-item">3 · Extract amount, merchant, bank/app, and likely category.</div>
+            <div class="rail-item">4 · Show a draft for user confirmation.</div>
+          </div>
+          <p>SMS parsing is local in this implementation. The portable app flow is paste/share; automatic inbox reading is not enabled in the default Expo Go setup.</p>
+          <p class="source">Code: <a href="../mobile/src/core/smsParser.ts">smsParser.ts</a></p>
+        </article>
+      </div>
+      <div class="caution"><strong>Parsers can be wrong</strong>Keyword rules and message formats vary. A category, payment mode, or merchant may be guessed incorrectly. Review and edit a parsed draft before saving it as a financial record.</div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="head"><span class="index">05</span><div><h2>Where algorithms run</h2><p class="lede">Core logic is kept separate from the screens so the same calculations can be reused and reasoned about independently.</p></div></div>
+      <div class="architecture" role="img" aria-label="App UI sends data to local core algorithms and local storage; optional services can handle sync and forecasting">
+        <div class="layer">Screens · show inputs, drafts, summaries</div>
+        <div class="arrow">↓</div>
+        <div class="layer">Pure TypeScript core · calculates and parses on-device</div>
+        <div class="arrow">↓</div>
+        <div class="layer">Local database · transactions, wallets, bills, settings</div>
+        <div class="arrow">↕ optional network sync</div>
+        <div class="layer">FastAPI backend · optional API and forecast services</div>
+      </div>
+      <p class="source">Explore the <a href="../technical-overview.html">technical overview</a>, <a href="ARCHITECTURE.md">architecture notes</a>, and <a href="ASSUMPTIONS.md">engineering assumptions</a>.</p>
+    </section>
+  </main>
+
+  <footer><div class="wrap foot"><strong>ArthSaathi · ಅರ್ಥಸಾಥಿ</strong><span>Core algorithm walkthrough · sample values are illustrative.</span></div></footer>
+</body>
+</html>

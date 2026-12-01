@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f1e7">
+  <meta name="description" content="ArthSaathi's master algorithm: the informal earner's path from entering money details to daily guidance.">
+  <title>ArthSaathi — Master User Algorithm</title>
+  <style>
+    :root {
+      --paper:#f7f1e7; --ink:#171717; --teal:#0d5c63; --lime:#d9f36a;
+      --orange:#ff7855; --blue:#95dff1; --white:#fffdf8;
+      --line:3px solid var(--ink); --shadow:7px 7px 0 var(--ink);
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--paper);color:var(--ink)}
+    a{color:inherit;text-decoration-thickness:2px;text-underline-offset:3px}
+    a:focus-visible{outline:4px solid var(--orange);outline-offset:4px}
+    .wrap{width:min(1120px,calc(100% - 36px));margin:auto}
+    header{padding:18px 0;border-bottom:var(--line)}
+    .nav{display:flex;justify-content:space-between;align-items:center;gap:18px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:950;letter-spacing:-.04em}
+    .mark{width:42px;height:42px;display:grid;place-items:center;background:var(--lime);border:var(--line);box-shadow:3px 3px var(--ink);font-size:1.2rem}
+    nav{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;font-weight:800}
+    .hero{padding:70px 0 52px;display:grid;grid-template-columns:1.1fr .9fr;gap:44px;align-items:center}
+    .eyebrow{display:inline-block;padding:7px 11px;background:var(--orange);border:2px solid var(--ink);font-size:.75rem;text-transform:uppercase;letter-spacing:.09em;font-weight:950;transform:rotate(-2deg)}
+    h1{font-size:clamp(2.8rem,7vw,5.6rem);line-height:.93;letter-spacing:-.07em;margin:22px 0}
+    .hero p{font-size:1.12rem;line-height:1.65;max-width:650px}
+    .hero-visual{background:var(--teal);color:white;border:var(--line);box-shadow:var(--shadow);padding:25px;transform:rotate(1deg)}
+    .visual-label{display:inline-block;padding:5px 9px;background:var(--lime);color:var(--ink);border:2px solid var(--ink);font-weight:900;font-size:.72rem;text-transform:uppercase}
+    .visual-path{display:grid;gap:11px;margin-top:22px}
+    .visual-path span{display:block;background:#fff;color:var(--ink);border:2px solid var(--ink);padding:11px;font-weight:850;animation:slidein .55s both}
+    .visual-path span:nth-child(2){animation-delay:.15s}
+    .visual-path span:nth-child(3){animation-delay:.3s;background:var(--lime)}
+    main{padding-bottom:65px}
+    section{padding-top:32px;scroll-margin-top:20px}
+    .section-head{display:flex;gap:16px;align-items:flex-start;margin:22px 0}
+    .num{flex:0 0 48px;height:48px;display:grid;place-items:center;border:var(--line);background:var(--lime);box-shadow:3px 3px var(--ink);font-weight:950}
+    h2{margin:0;font-size:clamp(1.8rem,4vw,2.8rem);line-height:1;letter-spacing:-.06em}
+    .lede{max-width:790px;color:#454545;line-height:1.6;margin:9px 0 0}
+    .path{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:stretch;margin:24px 0 30px}
+    .path-item{position:relative;background:var(--white);border:var(--line);box-shadow:4px 4px var(--ink);padding:16px;min-height:160px;animation:pop .6s both}
+    .path-item:nth-child(2){animation-delay:.1s}.path-item:nth-child(3){animation-delay:.2s}.path-item:nth-child(4){animation-delay:.3s}.path-item:nth-child(5){animation-delay:.4s}
+    .path-item:nth-child(2){background:var(--blue)}.path-item:nth-child(4){background:var(--lime)}.path-item:nth-child(5){background:#ffb397}
+    .path-item b{display:block;font-size:.77rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px}
+    .path-item strong{display:block;font-size:1.05rem;line-height:1.3}
+    .path-item p{font-size:.88rem;line-height:1.5;margin-bottom:0}
+    .panel{background:var(--white);border:var(--line);box-shadow:var(--shadow);padding:clamp(18px,3vw,28px);margin-bottom:22px}
+    .triple{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .box{padding:18px;border:2px solid var(--ink);background:var(--lime)}
+    .box:nth-child(2){background:var(--blue)}.box:nth-child(3){background:#ffb397}
+    h3{margin:0 0 11px;font-size:1.2rem;letter-spacing:-.03em}
+    p,li{line-height:1.6}
+    ul{padding-left:20px}
+    li+li{margin-top:6px}
+    .sample{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;margin:10px 0}
+    .sample span{padding:10px 12px;background:white;border:2px solid var(--ink);font-weight:780}
+    .sample strong{padding:10px 12px;background:var(--lime);border:2px solid var(--ink);white-space:nowrap}
+    .formula{padding:16px;background:var(--ink);color:var(--lime);font:700 .96rem/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+    .result{background:var(--teal);color:white;border:var(--line);box-shadow:var(--shadow);padding:22px}
+    .result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .result-tile{background:var(--white);color:var(--ink);border:2px solid var(--ink);padding:15px;animation:pop .65s both}
+    .result-tile:nth-child(2){animation-delay:.15s}.result-tile:nth-child(3){animation-delay:.3s}
+    .result-tile b{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:.75rem}
+    .result-tile strong{display:block;margin:8px 0;font-size:1.55rem;letter-spacing:-.04em}
+    .tag{display:inline-block;background:var(--orange);color:var(--ink);border:2px solid var(--ink);padding:4px 8px;font-weight:900}
+    .loop{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0}
+    .loop span{background:var(--white);border:2px solid var(--ink);padding:10px 13px;font-weight:850}
+    .loop b{font-size:1.25rem}
+    .note{margin-top:18px;padding:15px 18px;background:#fff4bf;border:2px solid var(--ink);box-shadow:4px 4px var(--ink)}
+    .note strong{display:block;margin-bottom:5px}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#171717;color:#f6f1e7;border:var(--line);padding:18px;font: .9rem/1.65 ui-monospace,SFMono-Regular,Menlo,monospace}
+    .source{font: .84rem ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+    footer{border-top:var(--line);padding:24px 0 38px;font-size:.88rem}
+    .foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+    @keyframes slidein{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+    @keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.97)}100%{opacity:1;transform:translateY(0) scale(1)}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+    @media(max-width:850px){.path{grid-template-columns:repeat(2,minmax(0,1fr))}.path-item:last-child{grid-column:span 2}}
+    @media(max-width:650px){.hero{grid-template-columns:1fr;padding-top:46px}.triple,.result-grid{grid-template-columns:1fr}.nav{align-items:flex-start;flex-direction:column}.path{grid-template-columns:1fr}.path-item:last-child{grid-column:auto}}
+  </style>
+</head>
+<body>
+<header><div class="wrap nav">
+  <a class="brand" href="#top"><span class="mark" aria-hidden="true">₹</span> ArthSaathi · <span lang="kn">ಅರ್ಥಸಾಥಿ</span></a>
+  <nav aria-label="Page sections"><a href="#journey">User path</a><a href="#inputs">Inputs</a><a href="#workings">Workings</a><a href="#outputs">Outputs</a></nav>
+</div></header>
+
+<main class="wrap" id="top">
+  <section class="hero">
+    <div>
+      <span class="eyebrow">Master algorithm · user journey</span>
+      <h1>From today’s earnings to a clearer next step.</h1>
+      <p>ArthSaathi is designed around a simple loop for people whose income can change day to day: enter what is available, record what comes in and goes out, protect upcoming bills, then review a daily spending guide.</p>
+      <p><strong>The user stays in control.</strong> Voice and SMS can prepare a draft; the person checks it before it becomes a transaction.</p>
+    </div>
+    <aside class="hero-visual" aria-label="Input, calculation, and output summary">
+      <span class="visual-label">The whole idea</span>
+      <div class="visual-path"><span>INPUT · balances, bills, daily entries</span><span>WORKING · update and calculate</span><span>OUTPUT · daily guide and next action</span></div>
+    </aside>
+  </section>
+
+  <section id="journey">
+    <div class="section-head"><span class="num">01</span><div><h2>The path the user takes</h2><p class="lede">A delivery rider, auto driver, vendor, or daily-wage worker follows the same core route. The screen names and examples can be localized to English or Kannada.</p></div></div>
+    <div class="path" aria-label="Five-step user journey">
+      <article class="path-item"><b>Start · Set up</b><strong>Tell the app what money exists</strong><p>Choose language and work type; enter cash, UPI, payout frequency, and an optional first bill.</p></article>
+      <article class="path-item"><b>Each day · Record</b><strong>Add money in or money out</strong><p>Enter amount, category, and cash/UPI. Voice or pasted SMS can help prepare the entry.</p></article>
+      <article class="path-item"><b>Check · Confirm</b><strong>Review the transaction draft</strong><p>Correct amount, category, or payment mode before saving. Unclear voice results request manual review.</p></article>
+      <article class="path-item"><b>Calculate · Recheck</b><strong>Refresh balances and commitments</strong><p>The app updates the ledger and recalculates its dashboard from saved data.</p></article>
+      <article class="path-item"><b>Act · Repeat</b><strong>Use the guide, then log again</strong><p>See today’s spending amount, bill reserve need, and history-based forecast. Revisit after the next earning or expense.</p></article>
+    </div>
+  </section>
+
+  <section id="inputs">
+    <div class="section-head"><span class="num">02</span><div><h2>INPUT · What the person provides</h2><p class="lede">The quality of the guidance starts with a few understandable values. Amounts are internally represented as whole paise.</p></div></div>
+    <div class="panel triple">
+      <article class="box"><h3>Money available</h3><ul><li>Cash wallet balance</li><li>UPI/digital wallet balance</li><li>Starting total is their sum</li></ul></article>
+      <article class="box"><h3>Commitments</h3><ul><li>Bill amount and due date</li><li>How much has been reserved</li><li>Whether the bill is unpaid or paid</li></ul></article>
+      <article class="box"><h3>Daily activity &amp; preferences</h3><ul><li>Income or expense amount, date, category, payment mode</li><li>Lookahead window (default 14 days)</li><li>Emergency goal (default ₹2,000)</li><li>Occupation and payout frequency for profile context</li></ul></article>
+    </div>
+    <div class="note"><strong>Optional input helpers</strong>Voice and SMS parsers infer transaction fields from a transcript or message. These are draft suggestions, not authoritative bank data. The user confirms or edits before saving.</div>
+  </section>
+
+  <section id="workings">
+    <div class="section-head"><span class="num">03</span><div><h2>WORKINGS · What the app does with it</h2><p class="lede">After a user confirms an entry, the app updates the local ledger and wallet, then derives the main dashboard outputs.</p></div></div>
+    <div class="panel">
+      <h3>Master flow in plain pseudocode</h3>
+      <pre>1. Load saved cash, UPI, unpaid bills, settings, and income history.
+2. If the user adds an entry:
+   a. Validate amount and fields; convert rupees to integer paise.
+   b. If voice/SMS was used, show a draft and ask the user to confirm.
+   c. Save the transaction locally; add income to or subtract expense from its wallet.
+3. Set liquid_balance = cash + UPI.
+4. Find bill commitments:
+   a. Count full unpaid bills due within the lookahead window.
+   b. Also count money already reserved for unpaid bills outside the window.
+5. Protect the emergency goal.
+6. Divide the remaining amount by the planning horizon; round down to paise.
+7. Calculate bill reserve guidance and income forecast when history permits.
+8. Show results and let the user decide what to do.
+9. When the user records another event, repeat from step 1.</pre>
+    </div>
+    <div class="panel">
+      <h3>Safe-to-Spend formula</h3>
+      <div class="formula">liquid balance = cash balance + UPI balance
+committed bills = unpaid bills due in lookahead + reserved amount for later unpaid bills
+available remainder = liquid balance − committed bills − emergency goal
+safe today = max(0, floor(available remainder ÷ horizon days))</div>
+      <p>For this app’s current dashboard selector, the horizon is the configured lookahead (default 14 days). The core function can use days until a known payout if supplied, but the current selector does not pass that value.</p>
+    </div>
+  </section>
+
+  <section id="outputs">
+    <div class="section-head"><span class="num">04</span><div><h2>OUTPUT · What the user sees</h2><p class="lede">One main daily guide plus related context. The labels communicate a planning estimate, not permission to spend.</p></div></div>
+    <div class="result">
+      <div class="result-grid">
+        <div class="result-tile"><b>Main guide</b><strong>₹35.71 / day</strong><span>Safe-to-Spend in sample</span></div>
+        <div class="result-tile"><b>Next bill action</b><strong>₹357.15/day</strong><span>Save toward ₹2,500 due in 7 days</span></div>
+        <div class="result-tile"><b>Status</b><strong>Amber</strong><span>Daily guide is below ₹300</span></div>
+      </div>
+      <p style="margin:18px 0 0">The user can see the balance context, upcoming bill, and a forecast status. With fewer than seven distinct days of income records, the forecast says there is not enough history instead of inventing a history-based prediction.</p>
+    </div>
+    <div class="panel" style="margin-top:22px">
+      <h3>Walk-through: a street vendor example</h3>
+      <div class="sample"><span>Cash + UPI available</span><strong>₹1,800 + ₹3,200 = ₹5,000</strong></div>
+      <div class="sample"><span>Unpaid bill due in 7 days</span><strong>₹2,500</strong></div>
+      <div class="sample"><span>Emergency goal · lookahead</span><strong>₹2,000 · 14 days</strong></div>
+      <div class="sample"><span>Remainder after bill and emergency goal</span><strong>₹500</strong></div>
+      <div class="formula">floor(₹50,000 paise ÷ 14) = 3,571 paise = ₹35.71 per day
+₹2,500 ÷ 7 days = ₹357.15 per day to reserve for the next bill</div>
+      <p>The daily Safe-to-Spend amount and the bill’s daily reserve suggestion answer different questions: the first is an overall daily guide after all commitments and the emergency goal; the second is the pace required to fully reserve the nearest bill.</p>
+    </div>
+    <div class="loop" aria-label="The ongoing money management loop"><span>Earn</span><b aria-hidden="true">→</b><span>Record</span><b aria-hidden="true">→</b><span>Review</span><b aria-hidden="true">→</b><span>Spend or reserve</span><b aria-hidden="true">↻</b></div>
+    <div class="note"><strong>Important product boundary</strong>ArthSaathi does not know cash or earnings that were never entered. The user should update balances and bills when reality changes; the app then recalculates from that information.</div>
+  </section>
+
+  <section>
+    <div class="section-head"><span class="num">05</span><div><h2>Algorithm source map</h2><p class="lede">The user journey connects to small, focused modules in the codebase.</p></div></div>
+    <div class="panel">
+      <ul>
+        <li>Safe-to-Spend and bill commitments: <a href="../mobile/src/core/safeToSpend.ts">safeToSpend.ts</a></li>
+        <li>Forecast from income history: <a href="../mobile/src/core/forecaster.ts">forecaster.ts</a></li>
+        <li>Scenario and savings calculations: <a href="../mobile/src/core/simulator.ts">simulator.ts</a></li>
+        <li>Voice intent draft: <a href="../mobile/src/core/voiceParserMock.ts">voiceParserMock.ts</a></li>
+        <li>Bank/UPI SMS draft parsing: <a href="../mobile/src/core/smsParser.ts">smsParser.ts</a></li>
+        <li>Wallet updates and application workflow: <a href="../mobile/src/store/useFinanceStore.ts">useFinanceStore.ts</a></li>
+      </ul>
+      <p><a href="algorithms.html">Open the detailed algorithm walkthrough</a> · <a href="technical-overview.html">Open the technical overview</a></p>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap foot"><strong>ArthSaathi · ಅರ್ಥಸಾಥಿ</strong><span>Master user-path algorithm · sample figures are illustrative.</span></div></footer>
+</body>
+</html>

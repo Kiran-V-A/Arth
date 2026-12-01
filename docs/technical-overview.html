@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f0e6">
+  <meta name="description" content="Technical overview of ArthSaathi's features, financial logic, security and architecture.">
+  <title>ArthSaathi — Technical Overview</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f0e6;
+      --ink: #171717;
+      --teal: #0d5c63;
+      --lime: #d8f36a;
+      --orange: #ff754b;
+      --blue: #8ddcf2;
+      --white: #fffdf7;
+      --line: 3px solid var(--ink);
+      --shadow: 7px 7px 0 var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible { outline: 4px solid var(--orange); outline-offset: 3px; }
+    .wrap { width: min(1120px, calc(100% - 36px)); margin-inline: auto; }
+    header { padding: 20px 0; border-bottom: var(--line); }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 950; letter-spacing: -.04em; font-size: 1.2rem; }
+    .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border: var(--line); background: var(--lime); box-shadow: 3px 3px 0 var(--ink); font-size: 1.25rem; }
+    nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: .9rem; font-weight: 800; }
+    .hero { padding: clamp(48px, 8vw, 92px) 0 64px; display: grid; grid-template-columns: 1.15fr .85fr; gap: 46px; align-items: center; }
+    .eyebrow { display: inline-block; background: var(--lime); border: 2px solid var(--ink); padding: 7px 12px; font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 900; transform: rotate(-2deg); }
+    h1 { font-size: clamp(2.7rem, 7vw, 5.8rem); line-height: .93; letter-spacing: -.07em; margin: 22px 0; max-width: 780px; }
+    .hero p { max-width: 650px; font-size: clamp(1.05rem, 2vw, 1.25rem); line-height: 1.6; }
+    .hero-card { background: var(--teal); color: white; border: var(--line); box-shadow: var(--shadow); padding: 26px; transform: rotate(1.5deg); }
+    .hero-card .tag { display: inline-block; background: var(--orange); color: var(--ink); border: 2px solid var(--ink); padding: 5px 9px; font-size: .72rem; font-weight: 900; text-transform: uppercase; }
+    .amount { font-size: clamp(2.5rem, 5vw, 4rem); font-weight: 950; letter-spacing: -.06em; margin: 22px 0 6px; }
+    .meter { height: 18px; border: 2px solid white; margin: 18px 0 10px; }
+    .meter span { display: block; width: 66%; height: 100%; background: var(--lime); border-right: 2px solid white; }
+    .stat-row { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 2px dashed #ffffff8a; font-size: .9rem; }
+    .note { border-left: 6px solid var(--orange); padding: 9px 14px; background: #fff7; font-size: .88rem !important; }
+    main { padding-bottom: 70px; }
+    .section-head { display: flex; gap: 18px; align-items: flex-start; margin: 56px 0 24px; }
+    .num { flex: 0 0 48px; height: 48px; display: grid; place-items: center; background: var(--orange); border: var(--line); box-shadow: 3px 3px 0 var(--ink); font-weight: 950; }
+    h2 { margin: 0; font-size: clamp(1.8rem, 4vw, 3rem); letter-spacing: -.055em; line-height: 1; }
+    .section-intro { max-width: 750px; margin: 10px 0 0; color: #414141; line-height: 1.55; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .card { background: var(--white); border: var(--line); box-shadow: var(--shadow); padding: 22px; }
+    .card.lime { background: var(--lime); }
+    .card.blue { background: var(--blue); }
+    .card.orange { background: #ffb291; }
+    h3 { margin: 0 0 12px; font-size: 1.22rem; letter-spacing: -.03em; }
+    p, li { line-height: 1.6; }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    ul { padding-left: 21px; }
+    li + li { margin-top: 6px; }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; overflow-wrap: anywhere; }
+    .formula { margin: 14px 0; padding: 16px; background: var(--ink); color: var(--lime); border: 2px solid var(--ink); font: 700 .98rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .flow { display: flex; align-items: stretch; gap: 12px; margin: 18px 0 4px; }
+    .flow div { flex: 1; padding: 14px; background: var(--white); border: 2px solid var(--ink); font-weight: 800; }
+    .flow b { align-self: center; font-size: 1.4rem; }
+    .callout { margin-top: 20px; padding: 18px; border: var(--line); background: #fff4bf; box-shadow: 4px 4px 0 var(--ink); }
+    .callout strong { display: block; margin-bottom: 5px; }
+    .architecture { padding: 22px; background: var(--ink); color: var(--white); border: var(--line); box-shadow: var(--shadow); }
+    .architecture .layer { padding: 13px 16px; border: 2px solid var(--ink); color: var(--ink); font-weight: 800; }
+    .architecture .layer:nth-child(odd) { background: var(--lime); }
+    .architecture .layer:nth-child(even) { background: var(--blue); }
+    .architecture .arrow { text-align: center; font-size: 1.4rem; line-height: 1.5; }
+    footer { border-top: var(--line); padding: 26px 0 40px; font-size: .9rem; }
+    .foot { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    @media (max-width: 760px) {
+      .hero { grid-template-columns: 1fr; gap: 32px; }
+      .hero-card { max-width: 520px; }
+      .grid { grid-template-columns: 1fr; }
+      .flow { flex-direction: column; }
+      .flow b { transform: rotate(90deg); align-self: center; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      nav { gap: 10px 16px; }
+      .section-head { margin-top: 42px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap topbar">
+      <a class="brand" href="#top" aria-label="ArthSaathi technical overview home">
+        <span class="brand-mark" aria-hidden="true">₹</span>
+        <span>ArthSaathi <span lang="kn">ಅರ್ಥಸಾಥಿ</span></span>
+      </a>
+      <nav aria-label="Page sections">
+        <a href="#workflow">Features</a>
+        <a href="#logic">Financial logic</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#architecture">Architecture</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <span class="eyebrow">Technical overview · MVP</span>
+        <h1 id="page-title">Money clarity, built for everyday work.</h1>
+        <p>ArthSaathi helps gig and informal workers keep track of cash, UPI, bills, and day-to-day spending. This page explains how the product works, how its estimates are calculated, what privacy protections are in place, and where the current MVP has limits.</p>
+        <p class="note"><strong>About this page:</strong> It describes the current codebase. Availability of native encryption, live services, and automatic SMS access depends on the build and configuration.</p>
+      </div>
+      <aside class="hero-card" aria-label="Illustrative Safe-to-Spend screen mockup">
+        <span class="tag">Sample interface · not a live balance</span>
+        <div class="amount">₹420</div>
+        <div>Safe to spend today</div>
+        <div class="meter" aria-hidden="true"><span></span></div>
+        <div class="stat-row"><span>Cash + UPI</span><strong>₹8,400</strong></div>
+        <div class="stat-row"><span>Next bill</span><strong>Room rent · 6 days</strong></div>
+      </aside>
+    </section>
+
+    <section id="workflow" aria-labelledby="workflow-title">
+      <div class="section-head">
+        <span class="num" aria-hidden="true">01</span>
+        <div><h2 id="workflow-title">Core feature &amp; workflow</h2>
+          <p class="section-intro">A short setup leads into a daily routine: record money in and out, keep upcoming bills visible, and review a practical spending estimate.</p></div>
+      </div>
+      <div class="flow" aria-label="Typical app workflow">
+        <div>Set up language, work type, income pattern, and balances</div><b aria-hidden="true">→</b>
+        <div>Log transactions in the ledger, by form, voice, or SMS text</div><b aria-hidden="true">→</b>
+        <div>Review Safe-to-Spend, bills, and the resilience simulator</div>
+      </div>
+      <div class="grid" style="margin-top:20px">
+        <article class="card lime">
+          <h3>Daily money tools</h3>
+          <ul>
+            <li>Separate cash and digital balances, with an income and expense ledger.</li>
+            <li>Track bills and optionally reserve money toward upcoming payments.</li>
+            <li>See a daily Safe-to-Spend estimate and a short income forecast.</li>
+            <li>Explore income loss and daily saving scenarios in the resilience simulator.</li>
+          </ul>
+        </article>
+        <article class="card blue">
+          <h3>Designed for local use</h3>
+          <ul>
+            <li>English and Kannada interface, with Kannada-capable typography.</li>
+            <li>Core calculations run locally in TypeScript and do not require a server.</li>
+            <li>Voice entry and SMS parsing have mock/demo paths for trying the workflow.</li>
+            <li>Expo Go supports the MVP flow; some production native capabilities need a development build.</li>
+          </ul>
+        </article>
+      </div>
+      <div class="callout">
+        <strong>What “offline-first” means here</strong>
+        The ledger and core calculations are local-first. Optional backend sync and server forecasting require a reachable API and production configuration; the default development environment uses mocks.
+      </div>
+    </section>
+
+    <section id="logic" aria-labelledby="logic-title">
+      <div class="section-head">
+        <span class="num" aria-hidden="true">02</span>
+        <div><h2 id="logic-title">Financial logic &amp; analytics</h2>
+          <p class="section-intro">Calculations use integer paise for deterministic money arithmetic. Estimates are intended to support planning, not replace a person’s judgment.</p></div>
+      </div>
+      <article class="card">
+        <h3>Safe-to-Spend estimate</h3>
+        <p>The app adds available cash and UPI balances, reserves amounts committed to bills, protects the chosen emergency goal, then spreads what remains across the planning horizon.</p>
+        <div class="formula">Safe today = max(0, floor((liquid balance − committed bills − emergency goal) ÷ days in horizon))</div>
+        <ul>
+          <li>Unpaid bills due within the selected lookahead window, including overdue bills, count as commitments.</li>
+          <li>Money already reserved for a later bill is also kept out of free-to-spend cash.</li>
+          <li>The calculation supports shortening the horizon to a payout date when supplied; the current app selector uses the configured lookahead window.</li>
+          <li>Status is red when bills exceed liquid balance or the daily amount is zero; amber marks a tight daily amount or a low post-bill buffer.</li>
+        </ul>
+        <p class="mono">Implementation: mobile/src/core/safeToSpend.ts · thresholds: mobile/src/core/config.ts</p>
+      </article>
+      <div class="grid" style="margin-top:20px">
+        <article class="card orange">
+          <h3>Income forecast</h3>
+          <p>The on-device forecaster groups recorded income by weekday and projects a min/expected/max range. It reports insufficient history below seven distinct income days. Backend forecasting can be used when configured and enough history is available; the on-device estimate remains the fallback.</p>
+          <p class="mono">Implementation: mobile/src/core/forecaster.ts</p>
+        </article>
+        <article class="card">
+          <h3>Resilience simulator</h3>
+          <p>The simulator uses recorded income, expenses, and upcoming bills to explore a shortfall scenario. When there is too little history, it uses documented default income and expense assumptions. Treat the result as a scenario, not a prediction.</p>
+          <p class="mono">Implementation: mobile/src/core/simulator.ts</p>
+        </article>
+      </div>
+      <div class="callout">
+        <strong>How to interpret the numbers</strong>
+        Forecast bands and daily spending estimates depend on the entries and assumptions supplied. They can be incomplete or inaccurate when records are missing, balances change outside the app, or income varies unexpectedly.
+      </div>
+    </section>
+
+    <section id="privacy" aria-labelledby="privacy-title">
+      <div class="section-head">
+        <span class="num" aria-hidden="true">03</span>
+        <div><h2 id="privacy-title">Security, privacy &amp; data protection</h2>
+          <p class="section-intro">The MVP is built to keep routine financial work on-device where possible. The exact protection depends on how the app is built and configured.</p></div>
+      </div>
+      <div class="grid">
+        <article class="card lime">
+          <h3>Local data and encryption</h3>
+          <ul>
+            <li>Native builds are configured for SQLCipher-backed SQLite; a random key is generated with Expo Crypto and stored through Expo SecureStore. The current code has a development fallback key if SecureStore is unavailable, so production handling should be reviewed.</li>
+            <li><strong>Expo Go uses its standard, unencrypted SQLite.</strong> The SQLCipher config plugin takes effect only in a native development/preview/production build.</li>
+            <li>The browser version uses browser local storage and is not equivalent to an encrypted native database.</li>
+          </ul>
+        </article>
+        <article class="card blue">
+          <h3>Voice, SMS, and consent</h3>
+          <ul>
+            <li>Voice and SMS-related flows are optional; consent screens are part of the app workflow.</li>
+            <li>SMS text parsing is designed to happen on-device. The app presents parsed details for user confirmation before saving.</li>
+            <li>Automatic Android inbox reading is not included in the default Expo Go MVP; the paste/share route is the portable option.</li>
+            <li>Mock data and mock authentication are enabled by default for development. The mock OTP is not real identity verification.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Backend and secrets</h3>
+          <p>When a real backend is configured, app data may sync to the FastAPI service. Provider credentials for speech or language services belong on the server, not in public mobile environment variables. The default local environment uses mock service providers.</p>
+          <p>Before public release, configure production authentication, HTTPS, server secrets, retention rules, and a user-facing privacy policy. Verify the exact data sent by every enabled integration.</p>
+        </article>
+        <article class="card orange">
+          <h3>Data deletion</h3>
+          <p>The settings flow clears the PIN and local financial records; when real backend mode is enabled, it also requests backend account deletion. The current local wipe does not remove the stored database key or auth token from SecureStore. A production release should complete and verify deletion across those keys, local storage, backups, and connected services.</p>
+          <p class="mono">Implementation references: mobile/src/db/client.ts · mobile/src/store/useFinanceStore.ts</p>
+        </article>
+      </div>
+      <div class="callout">
+        <strong>Release transparency</strong>
+        Do not describe the Expo Go demo as encrypted at rest, real OTP verified, or automatically reading bank SMS. Those capabilities require the appropriate native build and production services.
+      </div>
+    </section>
+
+    <section id="architecture" aria-labelledby="architecture-title">
+      <div class="section-head">
+        <span class="num" aria-hidden="true">04</span>
+        <div><h2 id="architecture-title">Technical articulation</h2>
+          <p class="section-intro">The code is split into a user interface, local state and storage, pure financial logic, and an optional API backend.</p></div>
+      </div>
+      <div class="architecture" role="img" aria-label="Architecture layers from app interface to local core and optional backend">
+        <div class="layer">Expo Router screens · React Native UI · Zustand app state</div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="layer">Pure TypeScript core · Safe-to-Spend · forecasts · simulator · parsers</div>
+        <div class="arrow" aria-hidden="true">↓</div>
+        <div class="layer">Local persistence · SQLite/Drizzle on native · local storage on web</div>
+        <div class="arrow" aria-hidden="true">↕ optional sync</div>
+        <div class="layer">FastAPI · authentication and sync endpoints · optional forecasting/providers</div>
+      </div>
+      <div class="grid" style="margin-top:20px">
+        <article class="card">
+          <h3>Client</h3>
+          <p>Expo Router handles navigation. Zustand coordinates user-visible state. Platform-specific database and notification modules keep the browser and native targets on suitable implementations.</p>
+        </article>
+        <article class="card">
+          <h3>Backend</h3>
+          <p>The FastAPI service provides API endpoints for configured sync and forecasting workflows. Local development supports SQLite; Docker Compose defines PostgreSQL for a server deployment.</p>
+        </article>
+      </div>
+      <p class="note" style="margin-top:20px"><strong>Source of truth:</strong> See <a href="ARCHITECTURE.md">Architecture</a>, <a href="ASSUMPTIONS.md">Assumptions</a>, and <a href="API.md">API reference</a> for implementation details and setup commands.</p>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <strong>ArthSaathi · ಅರ್ಥಸಾಥಿ</strong>
+      <span>Technical overview of the current MVP · Keep product and privacy claims aligned with the shipped build.</span>
+    </div>
+  </footer>
+</body>
+</html>
