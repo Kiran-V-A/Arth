@@ -101,7 +101,7 @@ export default function SettingsScreen() {
             }
             await clearAppPin();
             await deleteAllData();
-            router.replace('/(onboarding)' as never);
+            router.replace('/login' as never);
           })();
         },
       },
@@ -274,7 +274,7 @@ export default function SettingsScreen() {
           style={styles.actionCard}
           onPress={() => {
             void logout().then(() => {
-              router.replace('/(onboarding)' as never);
+              router.replace('/login' as never);
             });
           }}
         >

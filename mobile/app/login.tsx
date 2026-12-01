@@ -20,6 +20,7 @@ import {
   parseRupeeInputToPaise,
   PayoutFrequency,
 } from '@/src/core';
+import { LanguageToggle } from '@/src/components/LanguageToggle';
 import { getAuthProvider } from '@/src/services/auth';
 import { useFinanceStore } from '@/src/store/useFinanceStore';
 import { colors, getFontFamily, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/src/theme';
@@ -37,15 +38,17 @@ const PAYOUTS: PayoutFrequency[] = ['daily', 'weekly', 'biweekly', 'monthly'];
 const DEMO_PHONE = '9845012345';
 const DEMO_OTP = '123456';
 
-export default function OnboardingScreen() {
+export default function LoginScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const lang: LanguageCode = i18n.language === 'kn' ? 'kn' : 'en';
+
   const existingUser = useFinanceStore((s) => s.user);
-  const setLanguage = useFinanceStore((s) => s.setLanguage);
+  const loginUser = useFinanceStore((s) => s.loginUser);
   const completeOnboarding = useFinanceStore((s) => s.completeOnboarding);
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [lang, setLang] = useState<LanguageCode>(i18n.language === 'kn' ? 'kn' : 'en');
+  // Step 1 = Login (Name + Phone + OTP), Step 2 = Work profile (new users), Step 3 = Starting Money (new users)
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [name, setName] = useState(existingUser?.name ?? '');
   const [phone, setPhone] = useState(existingUser?.phone ?? '');
   const [verificationId, setVerificationId] = useState<string | null>(null);
@@ -59,11 +62,6 @@ export default function OnboardingScreen() {
   const [billTitle, setBillTitle] = useState('Room Rent');
   const [billAmountText, setBillAmountText] = useState('5500');
   const [billDaysText, setBillDaysText] = useState('10');
-
-  const handleSelectLanguage = async (next: LanguageCode) => {
-    setLang(next);
-    await setLanguage(next);
-  };
 
   const handleUseDemoPhone = () => {
     setError(null);
@@ -93,8 +91,18 @@ export default function OnboardingScreen() {
     if (!verificationId) return;
     try {
       const auth = getAuthProvider();
-      await auth.verifyOtp(verificationId, otp, phone);
-      setStep(3);
+      const cleanedPhone = phone.replace(/\D/g, '');
+      await auth.verifyOtp(verificationId, otp, cleanedPhone);
+      const { onboardingDone } = await loginUser({
+        name: name.trim(),
+        phone: cleanedPhone,
+        language: lang,
+      });
+      if (onboardingDone) {
+        router.replace('/(tabs)' as never);
+      } else {
+        setStep(2);
+      }
     } catch {
       setError(t('onboarding.invalidOtp'));
     }
@@ -133,14 +141,17 @@ export default function OnboardingScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          {/* Step indicator */}
-          <View style={styles.progressRow}>
-            {[1, 2, 3, 4].map((s) => (
-              <View
-                key={s}
-                style={[styles.progressDot, s <= step && styles.progressDotActive]}
-              />
-            ))}
+          {/* Top bar: Language Toggle */}
+          <View style={styles.topRow}>
+            <View style={styles.progressRow}>
+              {[1, 2, 3].map((s) => (
+                <View
+                  key={s}
+                  style={[styles.progressDot, s <= step && styles.progressDotActive]}
+                />
+              ))}
+            </View>
+            <LanguageToggle />
           </View>
 
           {step === 1 && (
@@ -153,55 +164,6 @@ export default function OnboardingScreen() {
               <Text style={[styles.brandName, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {t('app.name')}
               </Text>
-              <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
-                {t('onboarding.chooseLanguage')}
-              </Text>
-              <Text style={[styles.sub, { fontFamily: getFontFamily(lang, 'regular') }]}>
-                {t('onboarding.chooseLanguageSub')}
-              </Text>
-
-              <Pressable
-                onPress={() => void handleSelectLanguage('kn')}
-                style={[styles.langCard, lang === 'kn' && styles.langCardSelected]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.langTitle, { fontFamily: typography.fontKannadaBold }]}>
-                  ಕನ್ನಡ (Kannada)
-                </Text>
-                <Text style={styles.langSub}>ನನ್ನ ದಿನದ ಲೆಕ್ಕ • ಧ್ವನಿ ದಾಖಲೆ</Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => void handleSelectLanguage('en')}
-                style={[styles.langCard, lang === 'en' && styles.langCardSelected]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.langTitle, { fontFamily: typography.fontBold }]}>
-                  English
-                </Text>
-                <Text style={styles.langSub}>Safe-to-Spend • Voice & SMS Ledger</Text>
-              </Pressable>
-
-              <Pressable
-                style={styles.primaryBtn}
-                onPress={() => setStep(2)}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.primaryBtnText, { fontFamily: getFontFamily(lang, 'bold') }]}>
-                  {t('common.continue')}
-                </Text>
-                <MaterialCommunityIcons name="arrow-right" size={20} color={colors.onPrimary} />
-              </Pressable>
-            </View>
-          )}
-
-          {step === 2 && (
-            <View style={styles.card}>
-              <Image
-                source={require('@/assets/images/logo.png')}
-                style={styles.brandLogoSmall}
-                accessibilityLabel={t('app.name')}
-              />
               <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {verificationId ? t('onboarding.otpTitle') : t('onboarding.phoneTitle')}
               </Text>
@@ -362,16 +324,10 @@ export default function OnboardingScreen() {
                   </Pressable>
                 </>
               )}
-
-              {!verificationId && (
-                <Pressable style={styles.secondaryBtn} onPress={() => setStep(1)}>
-                  <Text style={styles.secondaryBtnText}>{t('common.back')}</Text>
-                </Pressable>
-              )}
             </View>
           )}
 
-          {step === 3 && (
+          {step === 2 && (
             <View style={styles.card}>
               <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {t('onboarding.profileTitle')}
@@ -433,7 +389,7 @@ export default function OnboardingScreen() {
                 })}
               </View>
 
-              <Pressable style={styles.primaryBtn} onPress={() => setStep(4)}>
+              <Pressable style={styles.primaryBtn} onPress={() => setStep(3)}>
                 <Text style={[styles.primaryBtnText, { fontFamily: getFontFamily(lang, 'bold') }]}>
                   {t('common.continue')}
                 </Text>
@@ -441,7 +397,7 @@ export default function OnboardingScreen() {
             </View>
           )}
 
-          {step === 4 && (
+          {step === 3 && (
             <View style={styles.card}>
               <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {t('onboarding.baselineTitle')}
@@ -516,15 +472,18 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   scroll: { padding: spacing.xl, gap: spacing.lg },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   progressRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
   },
   progressDot: {
     height: 6,
-    width: 36,
+    width: 32,
     borderRadius: radii.full,
     backgroundColor: colors.border,
   },
@@ -540,15 +499,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   brandLogo: {
-    width: 84,
-    height: 84,
+    width: 80,
+    height: 80,
     borderRadius: 20,
-    alignSelf: 'center',
-  },
-  brandLogoSmall: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
     alignSelf: 'center',
   },
   brandName: {
@@ -556,6 +509,33 @@ const styles = StyleSheet.create({
     color: colors.primary,
     textAlign: 'center',
     marginTop: -spacing.xs,
+  },
+  heading: {
+    fontSize: typography.sizes.xl,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  sub: {
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  label: {
+    fontSize: typography.sizes.sm,
+    color: colors.textPrimary,
+    fontFamily: typography.fontSemiBold,
+  },
+  input: {
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    minHeight: MIN_TOUCH_TARGET,
+    fontSize: typography.sizes.md,
+    color: colors.textPrimary,
+    backgroundColor: colors.background,
+    fontFamily: typography.fontSemiBold,
   },
   phoneInputRow: {
     flexDirection: 'row',
@@ -630,54 +610,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     letterSpacing: 8,
     fontSize: typography.sizes.xl,
-  },
-  heading: {
-    fontSize: typography.sizes.xl,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  sub: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  langCard: {
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    minHeight: 72,
-    justifyContent: 'center',
-  },
-  langCardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  langTitle: {
-    fontSize: typography.sizes.lg,
-    color: colors.textPrimary,
-  },
-  langSub: {
-    fontSize: typography.sizes.sm,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  label: {
-    fontSize: typography.sizes.sm,
-    color: colors.textPrimary,
-    fontFamily: typography.fontSemiBold,
-  },
-  input: {
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    minHeight: MIN_TOUCH_TARGET,
-    fontSize: typography.sizes.md,
-    color: colors.textPrimary,
-    backgroundColor: colors.background,
-    fontFamily: typography.fontSemiBold,
   },
   rowInputs: {
     flexDirection: 'row',

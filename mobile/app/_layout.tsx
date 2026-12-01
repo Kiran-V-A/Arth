@@ -28,6 +28,7 @@ export default function RootLayout() {
   const segments = useSegments();
 
   const ready = useFinanceStore((s) => s.ready);
+  const isAuthenticated = useFinanceStore((s) => s.isAuthenticated);
   const onboardingDone = useFinanceStore((s) => s.settings.onboardingDone);
   const isLocked = useFinanceStore((s) => s.isLocked);
   const hydrate = useFinanceStore((s) => s.hydrate);
@@ -74,21 +75,22 @@ export default function RootLayout() {
     };
   }, [setLocked]);
 
-  // Route guard: onboarding vs lock vs tabs
+  // Route guard: login vs lock vs tabs
   useEffect(() => {
     if (!appCanRender) return;
     const firstSegment = segments[0] as string | undefined;
-    const inOnboarding = firstSegment === '(onboarding)';
+    const inLogin = firstSegment === 'login';
     const inLock = firstSegment === 'lock';
+    const needsAuth = !isAuthenticated || onboardingDone === 0;
 
-    if (onboardingDone === 0 && !inOnboarding) {
-      router.replace('/(onboarding)' as never);
-    } else if (onboardingDone === 1 && isLocked && !inLock) {
+    if (needsAuth && !inLogin) {
+      router.replace('/login' as never);
+    } else if (!needsAuth && isLocked && !inLock) {
       router.replace('/lock' as never);
-    } else if (onboardingDone === 1 && !isLocked && (inOnboarding || inLock)) {
+    } else if (!needsAuth && !isLocked && (inLogin || inLock)) {
       router.replace('/(tabs)' as never);
     }
-  }, [appCanRender, onboardingDone, isLocked, segments, router]);
+  }, [appCanRender, isAuthenticated, onboardingDone, isLocked, segments, router]);
 
   if (startupError) {
     return (
@@ -116,7 +118,7 @@ export default function RootLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="(onboarding)" />
+      <Stack.Screen name="login" options={{ gestureEnabled: false }} />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen
         name="voice-modal"

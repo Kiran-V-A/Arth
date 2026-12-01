@@ -21,7 +21,7 @@ import { dbRepo } from '../db/repositories';
 import { BillRow, SettingsRow, TransactionRow, UserRow } from '../db/schema';
 import { DemoPersona, seedDemoPersona } from '../db/seedDemo';
 import { setAppLanguage } from '../i18n';
-import { getAuthProvider } from '../services/auth';
+import { clearAuthToken, getAuthProvider, getStoredAuthToken, saveAuthToken } from '../services/auth';
 
 function mapTx(row: TransactionRow): CoreTransaction {
   return {
@@ -52,6 +52,7 @@ function mapBill(row: BillRow): CoreBill {
 
 interface FinanceState {
   ready: boolean;
+  isAuthenticated: boolean;
   user: UserRow | null;
   settings: SettingsRow;
   wallets: WalletBalances;
@@ -64,6 +65,9 @@ interface FinanceState {
   hydrate: () => Promise<void>;
   setLanguage: (lang: LanguageCode) => Promise<void>;
   toggleLanguage: () => Promise<void>;
+  loginUser: (params: { name: string; phone: string; language: LanguageCode }) => Promise<{
+    onboardingDone: boolean;
+  }>;
   completeOnboarding: (params: {
     phone: string;
     name?: string;
@@ -139,6 +143,7 @@ async function reloadSnapshot() {
 
 export const useFinanceStore = create<FinanceState>((set, get) => ({
   ready: false,
+  isAuthenticated: false,
   user: null,
   settings: DEFAULT_SETTINGS,
   wallets: { cashPaise: 0, digitalPaise: 0 },
@@ -150,13 +155,15 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   hydrate: async () => {
     await initDatabase();
-    const snap = await reloadSnapshot();
+    const [snap, token] = await Promise.all([reloadSnapshot(), getStoredAuthToken()]);
     const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
     await setAppLanguage(lang);
+    const hasSession = Boolean(token && snap.user?.name?.trim());
     set({
       ...snap,
       ready: true,
-      isLocked: snap.settings.appLock === 1 && snap.settings.onboardingDone === 1,
+      isAuthenticated: hasSession,
+      isLocked: hasSession && snap.settings.appLock === 1 && snap.settings.onboardingDone === 1,
     });
   },
 
@@ -170,6 +177,20 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     const current = get().settings.language === 'kn' ? 'kn' : 'en';
     const next: LanguageCode = current === 'kn' ? 'en' : 'kn';
     await get().setLanguage(next);
+  },
+
+  loginUser: async ({ name, phone, language }) => {
+    const existing = await dbRepo.getUser();
+    await dbRepo.upsertUser({
+      phone,
+      name: name.trim(),
+      occupation: (existing?.occupation as OccupationType | undefined) ?? 'delivery_rider',
+      payoutFrequency: (existing?.payoutFrequency as PayoutFrequency | undefined) ?? 'weekly',
+      language,
+    });
+    const snap = await reloadSnapshot();
+    set({ ...snap, isAuthenticated: true, isLocked: false });
+    return { onboardingDone: snap.settings.onboardingDone === 1 };
   },
 
   completeOnboarding: async (params) => {
@@ -198,7 +219,7 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     });
     await setAppLanguage(params.language);
     const snap = await reloadSnapshot();
-    set({ ...snap, ready: true });
+    set({ ...snap, ready: true, isAuthenticated: true });
   },
 
   addTransaction: async (input) => {
@@ -255,23 +276,24 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   loadDemoData: async (persona) => {
     await seedDemoPersona(persona);
+    await saveAuthToken(`demo_jwt_${persona}_${Date.now()}`);
     const snap = await reloadSnapshot();
     const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
     await setAppLanguage(lang);
-    set({ ...snap, ready: true, isLocked: false });
+    set({ ...snap, ready: true, isAuthenticated: true, isLocked: false });
   },
 
   logout: async () => {
     await getAuthProvider().signOut();
-    const updated = await dbRepo.updateSettings({ onboardingDone: 0 });
-    set({ settings: updated, isLocked: false });
+    set({ isAuthenticated: false, isLocked: false });
   },
 
   deleteAllData: async () => {
+    await clearAuthToken();
     await wipeDatabaseCompletely();
     const snap = await reloadSnapshot();
     await setAppLanguage('en');
-    set({ ...snap, ready: true, isLocked: false, backendForecast: null });
+    set({ ...snap, ready: true, isAuthenticated: false, isLocked: false, backendForecast: null });
   },
 }));
 
