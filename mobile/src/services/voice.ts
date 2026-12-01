@@ -1,5 +1,31 @@
 import { ParsedVoiceIntent, parseVoiceTranscriptMock } from '../core';
+import { Platform } from 'react-native';
 import { getStoredAuthToken } from './auth';
+
+/** Returned when audio could not be transcribed: the UI then asks the user to type the amount. */
+function unrecognized(language: 'en' | 'kn', reason: 'mic' | 'unclear' | 'offline'): ParsedVoiceIntent {
+  const msg = {
+    en: {
+      mic: '(Microphone unavailable - please enter the amount or tap a sample phrase)',
+      unclear: '(Could not hear clearly - please enter the amount or try again)',
+      offline: '(Speech service unavailable - please enter the amount manually)',
+    },
+    kn: {
+      mic: '(ಮೈಕ್ ಲಭ್ಯವಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಮಾದರಿ ವಾಕ್ಯ ಆಯ್ಕೆಮಾಡಿ)',
+      unclear: '(ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ)',
+      offline: '(ಧ್ವನಿ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ)',
+    },
+  }[language][reason];
+  return {
+    transcript: msg,
+    type: 'expense',
+    amountPaise: null,
+    category: 'other_expense',
+    paymentMode: 'cash',
+    confidence: 0,
+    needsManualReview: true,
+  } as ParsedVoiceIntent;
+}
 
 export const VOICE_SAMPLE_PHRASES = [
   'Petrol ge nooru ippathu rupayi kharchu aayitu',
@@ -40,16 +66,24 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
   }
 
   async parseAudio(audioUri: string | null, language: 'en' | 'kn'): Promise<ParsedVoiceIntent> {
-    if (!audioUri) return this.fallback.parseAudio(null, language);
+    if (!audioUri) return unrecognized(language, 'mic');
     try {
       const token = await getStoredAuthToken();
       const formData = new FormData();
       formData.append('language', language);
-      formData.append('audio', {
-        uri: audioUri,
-        name: 'recording.m4a',
-        type: 'audio/m4a',
-      } as unknown as Blob);
+      if (Platform.OS === 'web') {
+        // Browser recordings are blob: URLs (usually audio/webm from MediaRecorder).
+        const blob = await (await fetch(audioUri)).blob();
+        const mime = (blob.type || 'audio/webm').split(';')[0];
+        const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+        formData.append('audio', new Blob([blob], { type: mime }), `recording.${ext}`);
+      } else {
+        formData.append('audio', {
+          uri: audioUri,
+          name: 'recording.m4a',
+          type: 'audio/m4a',
+        } as unknown as Blob);
+      }
 
       const response = await fetch(`${this.apiUrl}/voice/parse`, {
         method: 'POST',
@@ -58,7 +92,7 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
       });
 
       if (!response.ok) {
-        return this.fallback.parseAudio(audioUri, language);
+        return unrecognized(language, response.status === 422 ? 'unclear' : 'offline');
       }
 
       const data = (await response.json()) as {
@@ -80,12 +114,12 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
         needsManualReview: data.amount_paise === null || data.confidence < 0.65,
       };
     } catch {
-      return this.fallback.parseAudio(audioUri, language);
+      return unrecognized(language, 'offline');
     }
   }
 
   async parseText(transcript: string): Promise<ParsedVoiceIntent> {
-    return parseVoiceTranscriptMock(transcript);
+    return this.fallback.parseText(transcript);
   }
 }
 

@@ -68,9 +68,47 @@ class SarvamASRProvider(ASRProvider):
             return resp.json().get("transcript", "")
 
 
-def get_asr_provider() -> ASRProvider:
+class GeminiASRProvider(ASRProvider):
+    """Speech-to-text using Gemini multimodal audio understanding (requires GEMINI_API_KEY)."""
+
+    def __init__(self, mime_type: str = "audio/mp4") -> None:
+        self.mime_type = mime_type
+
+    async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
+        if not settings.gemini_api_key:
+            return await MockASRProvider().transcribe(audio_bytes, language)
+        lang_hint = "Kannada, Kanglish (Kannada written in Latin script) or English" if language == "kn" else "English or Kanglish"
+        prompt = (
+            f"Transcribe this short voice note spoken in {lang_hint}. "
+            "Write Kannada words in Latin script (Kanglish) and numbers as digits when spoken as numbers. "
+            "Return ONLY the transcript text, nothing else. If there is no speech, return an empty string."
+        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent"
+        payload = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": prompt},
+                        {"inline_data": {"mime_type": self.mime_type, "data": base64.b64encode(audio_bytes).decode("ascii")}},
+                    ],
+                }
+            ],
+            "generationConfig": {"temperature": 0.0},
+        }
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+            resp.raise_for_status()
+            data = resp.json()
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts).strip()
+
+
+def get_asr_provider(mime_type: str | None = None) -> ASRProvider:
     if settings.use_mocks or settings.asr_provider == "mock":
         return MockASRProvider()
+    if settings.asr_provider == "gemini":
+        return GeminiASRProvider(mime_type or "audio/mp4")
     if settings.asr_provider == "sarvam":
         return SarvamASRProvider()
     if settings.asr_provider == "bhashini":

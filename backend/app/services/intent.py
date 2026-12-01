@@ -118,17 +118,17 @@ class GeminiFlashIntentExtractor(IntentExtractor):
             return await MockIntentExtractor().extract(transcript)
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"gemini-2.0-flash:generateContent?key={settings.gemini_api_key}"
+            f"{settings.gemini_model}:generateContent"
         )
         payload = {
             "contents": [
-                {"role": "user", "parts": [{"text": f"{GEMINI_SYSTEM_PROMPT}\nTranscript: {transcript}"}]}
+                {"role": "user", "parts": [{"text": f"{GEMINI_SYSTEM_PROMPT}\nTranscript: {transcript[:500]}"}]}
             ],
             "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
         }
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
-                resp = await client.post(url, json=payload)
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
                 resp.raise_for_status()
                 raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
             parsed_json = json.loads(strip_markdown_fences(raw_text))

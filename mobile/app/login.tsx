@@ -36,7 +36,6 @@ const OCCUPATIONS: { id: OccupationType; icon: string }[] = [
 const PAYOUTS: PayoutFrequency[] = ['daily', 'weekly', 'biweekly', 'monthly'];
 
 const DEMO_PHONE = '9845012345';
-const DEMO_OTP = '123456';
 
 export default function LoginScreen() {
   const { t, i18n } = useTranslation();
@@ -53,6 +52,8 @@ export default function LoginScreen() {
   const [phone, setPhone] = useState(existingUser?.phone ?? '');
   const [verificationId, setVerificationId] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
+  const [demoOtp, setDemoOtp] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [occupation, setOccupation] = useState<OccupationType>('delivery_rider');
@@ -77,22 +78,32 @@ export default function LoginScreen() {
       setError(t('onboarding.invalidName'));
       return;
     }
+    if (sending) return;
+    setSending(true);
     try {
       const auth = getAuthProvider();
       const res = await auth.sendOtp(phone);
+      setDemoOtp(res.demoOtp ?? null);
+      setOtp('');
       setVerificationId(res.verificationId);
-    } catch {
-      setError(t('onboarding.invalidPhone'));
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 429) setError(t('onboarding.tooManyRequests'));
+      else if (status && status >= 500) setError(t('onboarding.serverError'));
+      else setError(t('onboarding.invalidPhone'));
+    } finally {
+      setSending(false);
     }
   };
 
   const handleVerifyOtp = async () => {
     setError(null);
-    if (!verificationId) return;
+    if (!verificationId || sending) return;
+    setSending(true);
     try {
       const auth = getAuthProvider();
       const cleanedPhone = phone.replace(/\D/g, '');
-      await auth.verifyOtp(verificationId, otp, cleanedPhone);
+      await auth.verifyOtp(verificationId, otp, cleanedPhone, name.trim());
       const { onboardingDone } = await loginUser({
         name: name.trim(),
         phone: cleanedPhone,
@@ -103,8 +114,11 @@ export default function LoginScreen() {
       } else {
         setStep(2);
       }
-    } catch {
-      setError(t('onboarding.invalidOtp'));
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      setError(status === 429 ? t('onboarding.tooManyRequests') : t('onboarding.invalidOtp'));
+    } finally {
+      setSending(false);
     }
   };
 
@@ -247,6 +261,7 @@ export default function LoginScreen() {
                 </>
               ) : (
                 <>
+                  {demoOtp ? (
                   <View style={styles.demoOtpBox}>
                     <View style={styles.demoOtpInfo}>
                       <MaterialCommunityIcons
@@ -260,13 +275,13 @@ export default function LoginScreen() {
                           { fontFamily: getFontFamily(lang, 'bold') },
                         ]}
                       >
-                        {t('onboarding.demoOtpBanner')}
+                        {t('onboarding.demoOtpBanner', { code: demoOtp })}
                       </Text>
                     </View>
                     <Pressable
                       style={styles.autofillPill}
                       onPress={() => {
-                        setOtp(DEMO_OTP);
+                        setOtp(demoOtp);
                         setError(null);
                       }}
                       accessibilityRole="button"
@@ -281,6 +296,7 @@ export default function LoginScreen() {
                       </Text>
                     </Pressable>
                   </View>
+                  ) : null}
 
                   <TextInput
                     style={[styles.input, styles.otpInput]}

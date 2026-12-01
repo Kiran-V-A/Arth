@@ -22,6 +22,7 @@ import { BillRow, SettingsRow, TransactionRow, UserRow } from '../db/schema';
 import { DemoPersona, seedDemoPersona } from '../db/seedDemo';
 import { setAppLanguage } from '../i18n';
 import { clearAuthToken, getAuthProvider, getStoredAuthToken, saveAuthToken } from '../services/auth';
+import { runSyncQueue, setForecastListener } from '../services/sync';
 
 function mapTx(row: TransactionRow): CoreTransaction {
   return {
@@ -220,42 +221,49 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
     await setAppLanguage(params.language);
     const snap = await reloadSnapshot();
     set({ ...snap, ready: true, isAuthenticated: true });
+    void runSyncQueue();
   },
 
   addTransaction: async (input) => {
     await dbRepo.createTransaction(input);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   deleteTransaction: async (id) => {
     await dbRepo.softDeleteTransaction(id);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   addBill: async (input) => {
     await dbRepo.createBill(input);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   lockBillReserve: async (id, addPaise) => {
     await dbRepo.lockBillReserve(id, addPaise);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   markBillPaid: async (id, paymentMode = 'upi') => {
     await dbRepo.markBillPaid(id, paymentMode);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   deleteBill: async (id) => {
     await dbRepo.softDeleteBill(id);
     const snap = await reloadSnapshot();
     set(snap);
+    void runSyncQueue();
   },
 
   updateSettings: async (patch) => {
@@ -276,7 +284,11 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   loadDemoData: async (persona) => {
     await seedDemoPersona(persona);
-    await saveAuthToken(`demo_jwt_${persona}_${Date.now()}`);
+    // Keep a real backend session token if one exists (needed for cloud sync).
+    if (!(await getStoredAuthToken())) {
+      await saveAuthToken(`demo_jwt_${persona}_${Date.now()}`);
+    }
+    void runSyncQueue();
     const snap = await reloadSnapshot();
     const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
     await setAppLanguage(lang);
@@ -315,3 +327,5 @@ export function selectForecast(state: FinanceState): ForecastResult {
   }
   return forecastIncomeOnDevice(state.transactions, { horizonDays: 7 });
 }
+
+setForecastListener((forecast) => useFinanceStore.setState({ backendForecast: forecast }));
