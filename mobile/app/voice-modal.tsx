@@ -41,6 +41,7 @@ export default function VoiceModalScreen() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [textDraft, setTextDraft] = useState('');
   const [parsed, setParsed] = useState<ParsedVoiceIntent | null>(null);
   const [editing, setEditing] = useState(false);
 
@@ -285,11 +286,35 @@ export default function VoiceModalScreen() {
           </Text>
         </View>
 
-        {/* Sample Kanglish / Kannada phrases for quick testing & low-literacy onboarding */}
+        {/* Sample Kanglish / Kannada phrases + quick text/keyboard-dictation box */}
         <View style={styles.samplesCard}>
           <Text style={[styles.sampleLabel, { fontFamily: getFontFamily(lang, 'semibold') }]}>
             {t('voice.trySample')}
           </Text>
+          <View style={styles.textParseRow}>
+            <TextInput
+              style={styles.textParseInput}
+              value={textDraft}
+              onChangeText={setTextDraft}
+              placeholder="e.g. Tea 40 rupees UPI / Petrol 150"
+              placeholderTextColor={colors.textMuted}
+              returnKeyType="done"
+              onSubmitEditing={() => {
+                const q = textDraft.trim();
+                if (q) void handleSamplePhrase(q);
+              }}
+            />
+            <Pressable
+              style={styles.textParseBtn}
+              onPress={() => {
+                const q = textDraft.trim();
+                if (q) void handleSamplePhrase(q);
+              }}
+              accessibilityRole="button"
+            >
+              <MaterialCommunityIcons name="send" size={18} color={colors.onPrimary} />
+            </Pressable>
+          </View>
           <View style={styles.sampleList}>
             {VOICE_SAMPLE_PHRASES.map((phrase) => (
               <Pressable
@@ -508,6 +533,30 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   sampleText: { fontSize: typography.sizes.sm, color: colors.textPrimary, flex: 1 },
+  textParseRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  textParseInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    minHeight: MIN_TOUCH_TARGET,
+    color: colors.textPrimary,
+    backgroundColor: colors.background,
+    fontSize: typography.sizes.sm,
+  },
+  textParseBtn: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: radii.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   resultCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.xl,

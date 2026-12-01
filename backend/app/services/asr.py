@@ -98,16 +98,17 @@ class GeminiASRProvider(ASRProvider):
             and "flash" in m.get("name", "").lower()
             and "tts" not in m.get("name", "").lower()
             and "image" not in m.get("name", "").lower()
+            and "live" not in m.get("name", "").lower()
         ]
-        # Prefer stable, non-lite, newest-version Flash models first (e.g. 3.8 before 2.5/2.0).
+        # Prefer newest generation (gemini-3+ first), stable, non-lite Flash models.
         import re
 
         def _score(name: str) -> tuple:
             nums = tuple(int(x) for x in re.findall(r"\d+", name))
             return (
-                "lite" not in name,
-                "preview" not in name and "exp" not in name,
                 nums,
+                "preview" not in name and "exp" not in name,
+                "lite" not in name,
                 name,
             )
 
@@ -116,21 +117,34 @@ class GeminiASRProvider(ASRProvider):
 
     async def _call_gemini(self, model: str, payload: dict) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        try:
-            async with httpx.AsyncClient(timeout=12.0) as client:
-                resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.clean_gemini_api_key})
-        except httpx.TimeoutException:
-            log.warning("Gemini ASR %s timed out", model)
-            raise ASRError(504, f"{model} timed out") from None
-        if resp.status_code >= 400:
-            err_msg = ""
-            try:
-                err_msg = str(resp.json().get("error", {}).get("message", ""))[:180]
-            except Exception:
-                err_msg = resp.text[:180]
-            log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, err_msg)
-            raise ASRError(resp.status_code, err_msg or "Gemini request failed")
-        return resp.json()
+        req_payload = dict(payload)
+        used_thinking = "gemini-3" in model
+        if used_thinking:
+            gen_cfg = dict(req_payload.get("generationConfig", {}))
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+            req_payload["generationConfig"] = gen_cfg
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            for attempt in range(2):
+                try:
+                    resp = await client.post(
+                        url, json=req_payload, headers={"x-goog-api-key": settings.clean_gemini_api_key}
+                    )
+                except httpx.TimeoutException:
+                    log.warning("Gemini ASR %s timed out", model)
+                    raise ASRError(504, f"{model} timed out") from None
+                if resp.status_code < 400:
+                    return resp.json()
+                err_msg = ""
+                try:
+                    err_msg = str(resp.json().get("error", {}).get("message", ""))[:180]
+                except Exception:
+                    err_msg = resp.text[:180]
+                if attempt == 0 and used_thinking and resp.status_code == 400 and "thinking" in err_msg.lower():
+                    req_payload = dict(payload)
+                    continue
+                log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, err_msg)
+                raise ASRError(resp.status_code, err_msg or "Gemini request failed")
+        raise ASRError(500, "Gemini request failed")
 
     async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
         if not settings.clean_gemini_api_key:
@@ -158,7 +172,7 @@ class GeminiASRProvider(ASRProvider):
         except ASRError as exc:
             if exc.status_code not in (404, 429, 500, 503, 504):
                 raise
-            last_exc = exc
+            best_exc = exc
             tried = 0
             for alt in await self._discover_flash_models():
                 if alt == settings.gemini_model:
@@ -168,11 +182,12 @@ class GeminiASRProvider(ASRProvider):
                     data = await self._call_gemini(alt, payload)
                     break
                 except ASRError as alt_exc:
-                    last_exc = alt_exc
+                    if alt_exc.status_code != 404 or best_exc.status_code == 404:
+                        best_exc = alt_exc
                     if alt_exc.status_code not in (404, 429, 500, 503, 504) or tried >= 4:
-                        raise
+                        raise best_exc from None
             else:
-                raise last_exc
+                raise best_exc
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         return "".join(p.get("text", "") for p in parts).strip()
 

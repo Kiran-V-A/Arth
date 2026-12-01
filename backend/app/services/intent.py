@@ -121,11 +121,14 @@ class GeminiFlashIntentExtractor(IntentExtractor):
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{settings.gemini_model}:generateContent"
         )
+        gen_cfg: dict = {"temperature": 0.0, "responseMimeType": "application/json"}
+        if "gemini-3" in settings.gemini_model:
+            gen_cfg["thinkingConfig"] = {"thinkingLevel": "low"}
         payload = {
             "contents": [
                 {"role": "user", "parts": [{"text": f"{GEMINI_SYSTEM_PROMPT}\nTranscript: {transcript[:500]}"}]}
             ],
-            "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
+            "generationConfig": gen_cfg,
         }
         try:
             async with httpx.AsyncClient(timeout=12.0) as client:

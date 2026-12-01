@@ -103,6 +103,10 @@ class SyncPullResponse(BaseModel):
     server_time: str
 
 
+class VoiceTextRequest(BaseModel):
+    transcript: str = Field(..., min_length=1, max_length=500)
+
+
 class VoiceParseResponse(BaseModel):
     transcript: str
     type: Literal["income", "expense"]

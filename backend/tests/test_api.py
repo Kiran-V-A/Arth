@@ -320,3 +320,12 @@ def test_production_config_validation():
     with pytest.raises(RuntimeError):
         Settings(app_env="production", use_mocks=True, jwt_secret="x" * 40).validate_for_production()
     Settings(app_env="production", use_mocks=False, jwt_secret="x" * 40).validate_for_production()
+
+
+def test_voice_parse_text_endpoint():
+    headers = _auth_headers()
+    r = client.post("/api/voice/parse-text", headers=headers, json={"transcript": "Swiggy payout 950 bandide"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["type"] == "income"
+    assert body["amount_paise"] == 95000

@@ -35,6 +35,7 @@ from app.schemas import (
     SyncTransactionItem,
     SyncWalletPayload,
     VoiceParseResponse,
+    VoiceTextRequest,
 )
 from app.security import (
     BodySizeLimitMiddleware,
@@ -399,6 +400,14 @@ async def voice_parse(
     if not transcript.strip():
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No speech detected")
     return await get_intent_extractor().extract(transcript.strip()[:500])
+
+
+@router.post("/voice/parse-text", response_model=VoiceParseResponse)
+async def voice_parse_text(
+    body: VoiceTextRequest,
+    _user: User = Depends(get_current_user),
+):
+    return await get_intent_extractor().extract(body.transcript.strip()[:500])
 
 
 @router.get("/forecast", response_model=ForecastResponse)

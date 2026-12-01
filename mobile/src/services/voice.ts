@@ -137,7 +137,38 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
   }
 
   async parseText(transcript: string): Promise<ParsedVoiceIntent> {
-    return this.fallback.parseText(transcript);
+    try {
+      const token = await getStoredAuthToken();
+      if (!token) return this.fallback.parseText(transcript);
+      const response = await fetch(`${this.apiUrl}/voice/parse-text`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ transcript }),
+      });
+      if (!response.ok) return this.fallback.parseText(transcript);
+      const data = (await response.json()) as {
+        transcript: string;
+        type: 'income' | 'expense';
+        amount_paise: number | null;
+        category: ParsedVoiceIntent['category'];
+        payment_mode: 'cash' | 'upi';
+        confidence: number;
+      };
+      return {
+        transcript: data.transcript,
+        type: data.type,
+        amountPaise: data.amount_paise,
+        category: data.category,
+        paymentMode: data.payment_mode,
+        confidence: data.confidence,
+        needsManualReview: data.amount_paise === null || data.confidence < 0.65,
+      };
+    } catch {
+      return this.fallback.parseText(transcript);
+    }
   }
 }
 
