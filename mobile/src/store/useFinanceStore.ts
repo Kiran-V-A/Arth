@@ -1,0 +1,287 @@
+import { create } from 'zustand';
+import {
+  calculateSafeToSpend,
+  CoreBill,
+  CoreTransaction,
+  forecastIncomeOnDevice,
+  ForecastResult,
+  SafeToSpendResult,
+  BillRecurrence,
+  CategoryId,
+  LanguageCode,
+  OccupationType,
+  PaymentMode,
+  PayoutFrequency,
+  TransactionSource,
+  TransactionType,
+  WalletBalances,
+} from '../core';
+import { initDatabase, wipeDatabaseCompletely } from '../db/client';
+import { dbRepo } from '../db/repositories';
+import { BillRow, SettingsRow, TransactionRow, UserRow } from '../db/schema';
+import { DemoPersona, seedDemoPersona } from '../db/seedDemo';
+import { setAppLanguage } from '../i18n';
+
+function mapTx(row: TransactionRow): CoreTransaction {
+  return {
+    id: row.id,
+    type: row.type as TransactionType,
+    amountPaise: row.amountPaise,
+    category: row.category as CategoryId,
+    paymentMode: row.paymentMode as PaymentMode,
+    note: row.note,
+    source: row.source as TransactionSource,
+    occurredAt: row.occurredAt,
+    updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
+  };
+}
+
+function mapBill(row: BillRow): CoreBill {
+  return {
+    id: row.id,
+    title: row.title,
+    amountPaise: row.amountPaise,
+    dueDate: row.dueDate,
+    recurrence: row.recurrence as BillRecurrence,
+    reservedPaise: row.reservedPaise,
+    status: row.status as 'unpaid' | 'paid',
+  };
+}
+
+interface FinanceState {
+  ready: boolean;
+  user: UserRow | null;
+  settings: SettingsRow;
+  wallets: WalletBalances;
+  transactions: CoreTransaction[];
+  bills: CoreBill[];
+  unsyncedCount: number;
+  isLocked: boolean;
+  backendForecast: ForecastResult | null;
+
+  hydrate: () => Promise<void>;
+  setLanguage: (lang: LanguageCode) => Promise<void>;
+  toggleLanguage: () => Promise<void>;
+  completeOnboarding: (params: {
+    phone: string;
+    name?: string;
+    occupation: OccupationType;
+    payoutFrequency: PayoutFrequency;
+    language: LanguageCode;
+    cashPaise: number;
+    digitalPaise: number;
+    firstBill?: { title: string; amountPaise: number; dueDate: string } | null;
+  }) => Promise<void>;
+  addTransaction: (input: {
+    type: TransactionType;
+    amountPaise: number;
+    category: CategoryId;
+    paymentMode: PaymentMode;
+    note?: string | null;
+    source: TransactionSource;
+    occurredAt?: string;
+  }) => Promise<void>;
+  deleteTransaction: (id: string) => Promise<void>;
+  addBill: (input: {
+    title: string;
+    amountPaise: number;
+    dueDate: string;
+    recurrence: BillRecurrence;
+    reservedPaise?: number;
+  }) => Promise<void>;
+  lockBillReserve: (id: string, addPaise: number) => Promise<void>;
+  markBillPaid: (id: string, paymentMode?: PaymentMode) => Promise<void>;
+  deleteBill: (id: string) => Promise<void>;
+  updateSettings: (patch: Partial<Omit<SettingsRow, 'id'>>) => Promise<void>;
+  setUnlocked: () => void;
+  setLocked: () => void;
+  setBackendForecast: (forecast: ForecastResult | null) => void;
+  loadDemoData: (persona: DemoPersona) => Promise<void>;
+  deleteAllData: () => Promise<void>;
+}
+
+const DEFAULT_SETTINGS: SettingsRow = {
+  id: 1,
+  language: 'en',
+  emergencyGoalPaise: 200_000,
+  lookaheadDays: 14,
+  appLock: 0,
+  onboardingDone: 0,
+  micConsent: 0,
+  smsConsent: 0,
+  lastSyncedAt: null,
+};
+
+async function reloadSnapshot() {
+  const [user, settingsRow, wallets, txRows, billRows, unsyncedTx, unsyncedBills] =
+    await Promise.all([
+      dbRepo.getUser(),
+      dbRepo.getSettings(),
+      dbRepo.getWallets(),
+      dbRepo.listTransactions(),
+      dbRepo.listBills(),
+      dbRepo.listUnsyncedTransactions(),
+      dbRepo.listUnsyncedBills(),
+    ]);
+
+  return {
+    user,
+    settings: settingsRow,
+    wallets,
+    transactions: txRows.map(mapTx),
+    bills: billRows.map(mapBill),
+    unsyncedCount: unsyncedTx.length + unsyncedBills.length,
+  };
+}
+
+export const useFinanceStore = create<FinanceState>((set, get) => ({
+  ready: false,
+  user: null,
+  settings: DEFAULT_SETTINGS,
+  wallets: { cashPaise: 0, digitalPaise: 0 },
+  transactions: [],
+  bills: [],
+  unsyncedCount: 0,
+  isLocked: false,
+  backendForecast: null,
+
+  hydrate: async () => {
+    await initDatabase();
+    const snap = await reloadSnapshot();
+    const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
+    await setAppLanguage(lang);
+    set({
+      ...snap,
+      ready: true,
+      isLocked: snap.settings.appLock === 1 && snap.settings.onboardingDone === 1,
+    });
+  },
+
+  setLanguage: async (lang) => {
+    await setAppLanguage(lang);
+    const updated = await dbRepo.updateSettings({ language: lang });
+    set({ settings: updated });
+  },
+
+  toggleLanguage: async () => {
+    const current = get().settings.language === 'kn' ? 'kn' : 'en';
+    const next: LanguageCode = current === 'kn' ? 'en' : 'kn';
+    await get().setLanguage(next);
+  },
+
+  completeOnboarding: async (params) => {
+    await dbRepo.upsertUser({
+      phone: params.phone,
+      name: params.name ?? '',
+      occupation: params.occupation,
+      payoutFrequency: params.payoutFrequency,
+      language: params.language,
+    });
+    await dbRepo.setWallets({
+      cashPaise: params.cashPaise,
+      digitalPaise: params.digitalPaise,
+    });
+    if (params.firstBill && params.firstBill.title && params.firstBill.amountPaise > 0) {
+      await dbRepo.createBill({
+        title: params.firstBill.title,
+        amountPaise: params.firstBill.amountPaise,
+        dueDate: params.firstBill.dueDate,
+        recurrence: 'monthly',
+      });
+    }
+    await dbRepo.updateSettings({
+      language: params.language,
+      onboardingDone: 1,
+    });
+    await setAppLanguage(params.language);
+    const snap = await reloadSnapshot();
+    set({ ...snap, ready: true });
+  },
+
+  addTransaction: async (input) => {
+    await dbRepo.createTransaction(input);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  deleteTransaction: async (id) => {
+    await dbRepo.softDeleteTransaction(id);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  addBill: async (input) => {
+    await dbRepo.createBill(input);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  lockBillReserve: async (id, addPaise) => {
+    await dbRepo.lockBillReserve(id, addPaise);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  markBillPaid: async (id, paymentMode = 'upi') => {
+    await dbRepo.markBillPaid(id, paymentMode);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  deleteBill: async (id) => {
+    await dbRepo.softDeleteBill(id);
+    const snap = await reloadSnapshot();
+    set(snap);
+  },
+
+  updateSettings: async (patch) => {
+    const updated = await dbRepo.updateSettings(patch);
+    if (patch.language) {
+      await setAppLanguage(patch.language === 'kn' ? 'kn' : 'en');
+    }
+    set({ settings: updated });
+  },
+
+  setUnlocked: () => set({ isLocked: false }),
+  setLocked: () => {
+    if (get().settings.appLock === 1) {
+      set({ isLocked: true });
+    }
+  },
+  setBackendForecast: (forecast) => set({ backendForecast: forecast }),
+
+  loadDemoData: async (persona) => {
+    await seedDemoPersona(persona);
+    const snap = await reloadSnapshot();
+    const lang = (snap.settings.language === 'kn' ? 'kn' : 'en') as LanguageCode;
+    await setAppLanguage(lang);
+    set({ ...snap, ready: true, isLocked: false });
+  },
+
+  deleteAllData: async () => {
+    await wipeDatabaseCompletely();
+    const snap = await reloadSnapshot();
+    await setAppLanguage('en');
+    set({ ...snap, ready: true, isLocked: false, backendForecast: null });
+  },
+}));
+
+/**
+ * Pure Zustand selectors for derived state (Safe-to-Spend & 7-day Forecast).
+ */
+export function selectSafeToSpend(state: FinanceState): SafeToSpendResult {
+  return calculateSafeToSpend({
+    wallets: state.wallets,
+    bills: state.bills,
+    emergencyGoalPaise: state.settings.emergencyGoalPaise,
+    lookaheadDays: state.settings.lookaheadDays,
+  });
+}
+
+export function selectForecast(state: FinanceState): ForecastResult {
+  if (state.backendForecast && state.backendForecast.status === 'ok') {
+    return state.backendForecast;
+  }
+  return forecastIncomeOnDevice(state.transactions, { horizonDays: 7 });
+}

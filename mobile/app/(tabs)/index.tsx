@@ -1,31 +1,272 @@
-import { StyleSheet } from 'react-native';
+import React, { useMemo } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { formatINR } from '@/src/core';
+import { ForecastStrip } from '@/src/components/ForecastStrip';
+import { LanguageToggle } from '@/src/components/LanguageToggle';
+import { StatusRing } from '@/src/components/StatusRing';
+import { selectForecast, selectSafeToSpend, useFinanceStore } from '@/src/store/useFinanceStore';
+import { colors, getFontFamily, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/src/theme';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+export default function HomeScreen() {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const lang = i18n.language;
 
-export default function TabOneScreen() {
+  const state = useFinanceStore();
+  const safe = useMemo(() => selectSafeToSpend(state), [state]);
+  const forecast = useMemo(() => selectForecast(state), [state]);
+
+  const statusLabel =
+    safe.status === 'green'
+      ? t('home.statusGreen')
+      : safe.status === 'amber'
+        ? t('home.statusAmber')
+        : t('home.statusRed');
+
+  const insightText = useMemo(() => {
+    if (safe.billDeficitPaise > 0) {
+      return t('home.insightDeficit', { amount: formatINR(safe.billDeficitPaise) });
+    }
+    if (safe.nextBillDue) {
+      return t('home.insightNextBill', {
+        amount: formatINR(safe.nextBillDue.dailySavePaise),
+        bill: safe.nextBillDue.title,
+      });
+    }
+    return t('home.insightHealthy', { days: safe.horizonDays });
+  }, [safe, t]);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
-    </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* Top bar: Title + Language Pill + Settings */}
+        <View style={styles.topBar}>
+          <View style={styles.titleBlock}>
+            <Text style={[styles.appTitle, { fontFamily: getFontFamily(lang, 'bold') }]}>
+              {t('home.title')}
+            </Text>
+            {state.user?.name ? (
+              <Text style={[styles.greeting, { fontFamily: getFontFamily(lang, 'regular') }]}>
+                {state.user.name}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.topActions}>
+            <LanguageToggle />
+            <Pressable
+              onPress={() => router.push('/settings' as never)}
+              style={styles.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.settingsButton')}
+            >
+              <MaterialCommunityIcons name="cog-outline" size={24} color={colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Total Balance Pill */}
+        <View style={styles.balancePill}>
+          <View style={styles.balanceRow}>
+            <MaterialCommunityIcons name="wallet-outline" size={22} color={colors.onPrimary} />
+            <Text style={[styles.balanceLabel, { fontFamily: getFontFamily(lang, 'medium') }]}>
+              {t('home.totalBalance')}
+            </Text>
+          </View>
+          <Text style={styles.balanceValue}>{formatINR(safe.liquidBalancePaise)}</Text>
+          <Text style={[styles.walletSplit, { fontFamily: getFontFamily(lang, 'regular') }]}>
+            {t('home.walletsSplit', {
+              cash: formatINR(state.wallets.cashPaise),
+              upi: formatINR(state.wallets.digitalPaise),
+            })}
+          </Text>
+        </View>
+
+        {/* Hero Safe-to-Spend Card */}
+        <View style={styles.heroCard}>
+          <StatusRing
+            safeToSpendPaise={safe.safeToSpendPaise}
+            liquidBalancePaise={safe.liquidBalancePaise}
+            status={safe.status}
+            statusLabel={statusLabel}
+            caption={t('home.safeToSpendLabel')}
+            language={lang}
+          />
+          <View style={styles.insightBox}>
+            <MaterialCommunityIcons
+              name={safe.status === 'red' ? 'alert-circle-outline' : 'lightbulb-on-outline'}
+              size={20}
+              color={safe.status === 'red' ? colors.danger : colors.primary}
+            />
+            <Text
+              style={[
+                styles.insightText,
+                { fontFamily: getFontFamily(lang, 'medium') },
+              ]}
+            >
+              {insightText}
+            </Text>
+          </View>
+        </View>
+
+        {/* Quick Actions Row */}
+        <View style={styles.quickRow}>
+          <Pressable
+            style={[styles.quickBtn, styles.incomeBtn]}
+            onPress={() => router.push({ pathname: '/(tabs)/ledger', params: { quickType: 'income' } } as never)}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="arrow-down-bold-circle" size={24} color={colors.success} />
+            <Text style={[styles.quickText, { color: colors.success, fontFamily: getFontFamily(lang, 'bold') }]}>
+              {t('home.addEarning')}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.quickBtn, styles.expenseBtn]}
+            onPress={() => router.push({ pathname: '/(tabs)/ledger', params: { quickType: 'expense' } } as never)}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="arrow-up-bold-circle" size={24} color={colors.danger} />
+            <Text style={[styles.quickText, { color: colors.danger, fontFamily: getFontFamily(lang, 'bold') }]}>
+              {t('home.addExpense')}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.quickBtn, styles.voiceBtn]}
+            onPress={() => router.push('/voice-modal' as never)}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="microphone" size={24} color={colors.onPrimary} />
+            <Text style={[styles.quickText, { color: colors.onPrimary, fontFamily: getFontFamily(lang, 'bold') }]}>
+              {t('home.voiceLog')}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* 7-Day Forecast Strip */}
+        <ForecastStrip forecast={forecast} />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  safe: { flex: 1, backgroundColor: colors.background },
+  scroll: {
+    padding: spacing.lg,
+    paddingBottom: 96,
+    gap: spacing.lg,
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  titleBlock: { flex: 1, paddingRight: spacing.sm },
+  appTitle: {
+    fontSize: typography.sizes.xl,
+    color: colors.textPrimary,
+  },
+  greeting: {
+    fontSize: typography.sizes.sm,
+    color: colors.textSecondary,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  iconBtn: {
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
+    borderRadius: radii.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  balancePill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.xl,
+    padding: spacing.lg,
+    gap: 4,
   },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+  balanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  balanceLabel: {
+    fontSize: typography.sizes.sm,
+    color: colors.onPrimary,
+    opacity: 0.9,
+  },
+  balanceValue: {
+    fontSize: typography.sizes.xxl,
+    fontFamily: typography.fontBold,
+    color: colors.onPrimary,
+  },
+  walletSplit: {
+    fontSize: typography.sizes.xs,
+    color: colors.onPrimary,
+    opacity: 0.9,
+  },
+  heroCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: spacing.md,
+  },
+  insightBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.background,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  insightText: {
+    flex: 1,
+    fontSize: typography.sizes.sm,
+    color: colors.textPrimary,
+    lineHeight: 20,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  quickBtn: {
+    flex: 1,
+    minHeight: 64,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.sm,
+    gap: 4,
+    borderWidth: 1,
+  },
+  incomeBtn: {
+    backgroundColor: colors.successLight,
+    borderColor: colors.success,
+  },
+  expenseBtn: {
+    backgroundColor: colors.dangerLight,
+    borderColor: colors.danger,
+  },
+  voiceBtn: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  quickText: {
+    fontSize: typography.sizes.xs,
+    textAlign: 'center',
   },
 });

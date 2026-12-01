@@ -1,56 +1,98 @@
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import React, { useEffect } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
+import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { useFonts } from 'expo-font';
+import {
+  NotoSansKannada_400Regular,
+  NotoSansKannada_600SemiBold,
+  NotoSansKannada_700Bold,
+} from '@expo-google-fonts/noto-sans-kannada';
+import '../src/i18n';
+import { useFinanceStore } from '../src/store/useFinanceStore';
+import { colors } from '../src/theme';
 
-import { useColorScheme } from '@/components/useColorScheme';
-
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  anchor: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+  const router = useRouter();
+  const segments = useSegments();
+
+  const ready = useFinanceStore((s) => s.ready);
+  const onboardingDone = useFinanceStore((s) => s.settings.onboardingDone);
+  const isLocked = useFinanceStore((s) => s.isLocked);
+  const hydrate = useFinanceStore((s) => s.hydrate);
+  const setLocked = useFinanceStore((s) => s.setLocked);
+
+  const [fontsLoaded] = useFonts({
+    Nunito_400Regular: require('../assets/fonts/Nunito-Regular.ttf'),
+    Nunito_500Medium: require('../assets/fonts/Nunito-Medium.ttf'),
+    Nunito_600SemiBold: require('../assets/fonts/Nunito-SemiBold.ttf'),
+    Nunito_700Bold: require('../assets/fonts/Nunito-Bold.ttf'),
+    NotoSansKannada_400Regular,
+    NotoSansKannada_600SemiBold,
+    NotoSansKannada_700Bold,
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+    void hydrate();
+  }, [hydrate]);
 
   useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
+    if (fontsLoaded && ready) {
+      void SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [fontsLoaded, ready]);
 
-  if (!loaded) {
+  // Re-lock when app returns from background if App Lock is enabled
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'background') {
+        setLocked();
+      }
+    });
+    return () => sub.remove();
+  }, [setLocked]);
+
+  // Route guard: onboarding vs lock vs tabs
+  useEffect(() => {
+    if (!fontsLoaded || !ready) return;
+    const firstSegment = segments[0] as string | undefined;
+    const inOnboarding = firstSegment === '(onboarding)';
+    const inLock = firstSegment === 'lock';
+
+    if (onboardingDone === 0 && !inOnboarding) {
+      router.replace('/(onboarding)' as never);
+    } else if (onboardingDone === 1 && isLocked && !inLock) {
+      router.replace('/lock' as never);
+    } else if (onboardingDone === 1 && !isLocked && (inOnboarding || inLock)) {
+      router.replace('/(tabs)' as never);
+    }
+  }, [fontsLoaded, ready, onboardingDone, isLocked, segments, router]);
+
+  if (!fontsLoaded || !ready) {
     return null;
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="(onboarding)" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen
+        name="voice-modal"
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen
+        name="sms-modal"
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <Stack.Screen name="settings" />
+      <Stack.Screen name="lock" options={{ gestureEnabled: false }} />
+    </Stack>
   );
 }
