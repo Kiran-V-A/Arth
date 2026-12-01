@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -50,9 +50,11 @@ export default function LockScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        <View style={styles.iconCircle}>
-          <MaterialCommunityIcons name="lock-outline" size={40} color={colors.primary} />
-        </View>
+        <Image
+          source={require('@/assets/images/logo.png')}
+          style={styles.logo}
+          accessibilityLabel={t('app.name')}
+        />
         <Text style={[styles.title, { fontFamily: getFontFamily(lang, 'bold') }]}>
           {t('lock.title')}
         </Text>
@@ -96,13 +98,10 @@ export default function LockScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1, padding: spacing.xxl, justifyContent: 'center', gap: spacing.md },
-  iconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: radii.full,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logo: {
+    width: 84,
+    height: 84,
+    borderRadius: 20,
     alignSelf: 'center',
   },
   title: { fontSize: typography.sizes.xl, color: colors.textPrimary, textAlign: 'center' },

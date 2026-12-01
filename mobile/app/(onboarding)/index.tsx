@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -126,9 +127,14 @@ export default function OnboardingScreen() {
 
           {step === 1 && (
             <View style={styles.card}>
-              <View style={styles.iconBadge}>
-                <MaterialCommunityIcons name="translate" size={36} color={colors.primary} />
-              </View>
+              <Image
+                source={require('@/assets/images/logo.png')}
+                style={styles.brandLogo}
+                accessibilityLabel={t('app.name')}
+              />
+              <Text style={[styles.brandName, { fontFamily: getFontFamily(lang, 'bold') }]}>
+                {t('app.name')}
+              </Text>
               <Text style={[styles.heading, { fontFamily: getFontFamily(lang, 'bold') }]}>
                 {t('onboarding.chooseLanguage')}
               </Text>
@@ -406,6 +412,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     gap: spacing.md,
+  },
+  brandLogo: {
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  brandName: {
+    fontSize: typography.sizes.lg,
+    color: colors.primary,
+    textAlign: 'center',
+    marginTop: -spacing.xs,
   },
   iconBadge: {
     width: 64,

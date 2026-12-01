@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -49,17 +49,27 @@ export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Top bar: Title + Language Pill + Settings */}
+        {/* Top bar: Logo + Title + Language Pill + Settings */}
         <View style={styles.topBar}>
-          <View style={styles.titleBlock}>
-            <Text style={[styles.appTitle, { fontFamily: getFontFamily(lang, 'bold') }]}>
-              {t('home.title')}
-            </Text>
-            {state.user?.name ? (
-              <Text style={[styles.greeting, { fontFamily: getFontFamily(lang, 'regular') }]}>
-                {state.user.name}
+          <View style={styles.brandRow}>
+            <Image
+              source={require('@/assets/images/logo.png')}
+              style={styles.headerLogo}
+              accessibilityLabel={t('app.name')}
+            />
+            <View style={styles.titleBlock}>
+              <Text
+                style={[styles.appTitle, { fontFamily: getFontFamily(lang, 'bold') }]}
+                numberOfLines={1}
+              >
+                {t('home.title')}
               </Text>
-            ) : null}
+              {state.user?.name ? (
+                <Text style={[styles.greeting, { fontFamily: getFontFamily(lang, 'regular') }]}>
+                  {state.user.name}
+                </Text>
+              ) : null}
+            </View>
           </View>
           <View style={styles.topActions}>
             <LanguageToggle />
@@ -214,7 +224,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  titleBlock: { flex: 1, paddingRight: spacing.sm },
+  brandRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingRight: spacing.sm,
+  },
+  headerLogo: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+  },
+  titleBlock: { flex: 1 },
   appTitle: {
     fontSize: typography.sizes.xl,
     color: colors.textPrimary,
