@@ -80,14 +80,14 @@ class GeminiASRProvider(ASRProvider):
     async def _call_gemini(self, model: str, payload: dict) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+            resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.clean_gemini_api_key})
             if resp.status_code >= 400:
                 log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, resp.text[:300])
             resp.raise_for_status()
             return resp.json()
 
     async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
-        if not settings.gemini_api_key:
+        if not settings.clean_gemini_api_key:
             return await MockASRProvider().transcribe(audio_bytes, language)
         lang_hint = "Kannada, Kanglish (Kannada written in Latin script) or English" if language == "kn" else "English or Kanglish"
         prompt = (

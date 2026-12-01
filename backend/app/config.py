@@ -45,6 +45,10 @@ class Settings(BaseSettings):
         return self.app_env.lower() == "production"
 
     @property
+    def clean_gemini_api_key(self) -> str:
+        return self.gemini_api_key.strip()
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 

@@ -114,7 +114,8 @@ class MockIntentExtractor(IntentExtractor):
 
 class GeminiFlashIntentExtractor(IntentExtractor):
     async def extract(self, transcript: str) -> VoiceParseResponse:
-        if not settings.gemini_api_key:
+        api_key = settings.clean_gemini_api_key
+        if not api_key:
             return await MockIntentExtractor().extract(transcript)
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -128,7 +129,7 @@ class GeminiFlashIntentExtractor(IntentExtractor):
         }
         try:
             async with httpx.AsyncClient(timeout=12.0) as client:
-                resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.gemini_api_key})
+                resp = await client.post(url, json=payload, headers={"x-goog-api-key": api_key})
                 resp.raise_for_status()
                 raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
             parsed_json = json.loads(strip_markdown_fences(raw_text))
@@ -146,6 +147,6 @@ class GeminiFlashIntentExtractor(IntentExtractor):
 
 
 def get_intent_extractor() -> IntentExtractor:
-    if settings.use_mocks or not settings.gemini_api_key:
+    if settings.use_mocks or not settings.clean_gemini_api_key:
         return MockIntentExtractor()
     return GeminiFlashIntentExtractor()

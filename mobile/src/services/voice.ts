@@ -3,17 +3,22 @@ import { Platform } from 'react-native';
 import { getStoredAuthToken } from './auth';
 
 /** Returned when audio could not be transcribed: the UI then asks the user to type the amount. */
-function unrecognized(language: 'en' | 'kn', reason: 'mic' | 'unclear' | 'offline'): ParsedVoiceIntent {
+function unrecognized(
+  language: 'en' | 'kn',
+  reason: 'mic' | 'unclear' | 'offline' | 'auth',
+): ParsedVoiceIntent {
   const msg = {
     en: {
       mic: '(Microphone unavailable - please enter the amount or tap a sample phrase)',
       unclear: '(Could not hear clearly - please enter the amount or try again)',
       offline: '(Speech service unavailable - please enter the amount manually)',
+      auth: '(Please log in via OTP first to use voice transcription)',
     },
     kn: {
       mic: '(ಮೈಕ್ ಲಭ್ಯವಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಮಾದರಿ ವಾಕ್ಯ ಆಯ್ಕೆಮಾಡಿ)',
       unclear: '(ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸಲಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ)',
       offline: '(ಧ್ವನಿ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ - ಮೊತ್ತವನ್ನು ನಮೂದಿಸಿ)',
+      auth: '(ಧ್ವನಿ ಸೇವೆ ಬಳಸಲು ಮೊದಲು OTP ಮೂಲಕ ಲಾಗಿನ್ ಆಗಿ)',
     },
   }[language][reason];
   return {
@@ -92,6 +97,8 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
       });
 
       if (!response.ok) {
+        console.warn('Voice parse failed with HTTP', response.status);
+        if (response.status === 401) return unrecognized(language, 'auth');
         return unrecognized(language, response.status === 422 ? 'unclear' : 'offline');
       }
 
@@ -113,7 +120,8 @@ export class RemoteVoicePipelineService implements VoicePipelineService {
         confidence: data.confidence,
         needsManualReview: data.amount_paise === null || data.confidence < 0.65,
       };
-    } catch {
+    } catch (err) {
+      console.warn('Voice parse exception:', err);
       return unrecognized(language, 'offline');
     }
   }

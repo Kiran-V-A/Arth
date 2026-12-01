@@ -116,7 +116,7 @@ def health():
         "mocks": settings.use_mocks,
         "otp_delivery": "mock" if settings.use_mocks else settings.otp_delivery,
         "asr": "mock" if settings.use_mocks else settings.asr_provider,
-        "ai_intent": bool(settings.gemini_api_key) and not settings.use_mocks,
+        "ai_intent": bool(settings.clean_gemini_api_key) and not settings.use_mocks,
     }
 
 
