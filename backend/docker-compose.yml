@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: arthsaathi
+      POSTGRES_PASSWORD: arthsaathi_dev_password
+      POSTGRES_DB: arthsaathi
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arthsaathi"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://arthsaathi:arthsaathi_dev_password@postgres:5432/arthsaathi
+      JWT_SECRET: change-me-in-production-min-32-chars
+      USE_MOCKS: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,7 +1,7 @@
 import { colors, contrastRatio } from '@/src/theme';
 
 describe('WCAG AA contrast verification (>= 4.5:1)', () => {
-  const pairs: Array<[string, string, string]> = [
+  const pairs: [string, string, string][] = [
     ['primary on surface', colors.primary, colors.surface],
     ['onPrimary on primary', colors.onPrimary, colors.primary],
     ['onPrimary on primaryDark', colors.onPrimary, colors.primaryDark],

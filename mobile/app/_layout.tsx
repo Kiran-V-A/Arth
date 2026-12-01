@@ -9,6 +9,7 @@ import {
   NotoSansKannada_700Bold,
 } from '@expo-google-fonts/noto-sans-kannada';
 import '../src/i18n';
+import { runSyncQueue, subscribeAutoSync } from '../src/services/sync';
 import { useFinanceStore } from '../src/store/useFinanceStore';
 import { colors } from '../src/theme';
 
@@ -44,14 +45,20 @@ export default function RootLayout() {
     }
   }, [fontsLoaded, ready]);
 
-  // Re-lock when app returns from background if App Lock is enabled
+  // Re-lock on background + trigger sync queue on foreground & NetInfo reconnect
   useEffect(() => {
+    const unsubNet = subscribeAutoSync();
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'background') {
         setLocked();
+      } else if (nextState === 'active') {
+        void runSyncQueue();
       }
     });
-    return () => sub.remove();
+    return () => {
+      unsubNet();
+      sub.remove();
+    };
   }, [setLocked]);
 
   // Route guard: onboarding vs lock vs tabs

@@ -1,4 +1,4 @@
-import i18n from 'i18next';
+import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as Localization from 'expo-localization';
 import en from './en.json';
@@ -8,8 +8,8 @@ import { LanguageCode } from '../core/types';
 const deviceLang = Localization.getLocales?.()?.[0]?.languageCode;
 const initialLang: LanguageCode = deviceLang === 'kn' ? 'kn' : 'en';
 
-if (!i18n.isInitialized) {
-  i18n.use(initReactI18next).init({
+if (!i18next.isInitialized) {
+  void i18next.use(initReactI18next).init({
     resources: {
       en: { translation: en },
       kn: { translation: kn },
@@ -24,7 +24,7 @@ if (!i18n.isInitialized) {
 }
 
 export function setAppLanguage(lang: LanguageCode): Promise<unknown> {
-  return i18n.changeLanguage(lang);
+  return i18next.changeLanguage(lang);
 }
 
-export default i18n;
+export default i18next;

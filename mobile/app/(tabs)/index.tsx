@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -8,13 +8,19 @@ import { formatINR } from '@/src/core';
 import { ForecastStrip } from '@/src/components/ForecastStrip';
 import { LanguageToggle } from '@/src/components/LanguageToggle';
 import { StatusRing } from '@/src/components/StatusRing';
+import { checkTtsCapability, speakSafeToSpendSummary } from '@/src/services/tts';
 import { selectForecast, selectSafeToSpend, useFinanceStore } from '@/src/store/useFinanceStore';
 import { colors, getFontFamily, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/src/theme';
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
-  const lang = i18n.language;
+  const lang = i18n.language === 'kn' ? 'kn' : 'en';
+  const [ttsAvailable, setTtsAvailable] = useState(true);
+
+  useEffect(() => {
+    void checkTtsCapability().then((cap) => setTtsAvailable(cap.available));
+  }, []);
 
   const state = useFinanceStore();
   const safe = useMemo(() => selectSafeToSpend(state), [state]);
@@ -109,6 +115,47 @@ export default function HomeScreen() {
             >
               {insightText}
             </Text>
+          </View>
+
+          <View style={styles.heroFooterRow}>
+            {ttsAvailable && (
+              <Pressable
+                style={styles.heroActionPill}
+                onPress={() => void speakSafeToSpendSummary(safe, lang)}
+                accessibilityRole="button"
+                accessibilityLabel={t('home.readAloud')}
+              >
+                <MaterialCommunityIcons name="volume-high" size={18} color={colors.primary} />
+                <Text
+                  style={[
+                    styles.heroActionText,
+                    { fontFamily: getFontFamily(lang, 'bold') },
+                  ]}
+                >
+                  {t('home.readAloud')}
+                </Text>
+              </Pressable>
+            )}
+            <Pressable
+              style={styles.heroActionPill}
+              onPress={() => router.push('/sms-modal' as never)}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.smsImport')}
+            >
+              <MaterialCommunityIcons
+                name="message-processing-outline"
+                size={18}
+                color={colors.primary}
+              />
+              <Text
+                style={[
+                  styles.heroActionText,
+                  { fontFamily: getFontFamily(lang, 'bold') },
+                ]}
+              >
+                {t('home.smsImport')}
+              </Text>
+            </Pressable>
           </View>
         </View>
 
@@ -238,6 +285,26 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.sm,
     color: colors.textPrimary,
     lineHeight: 20,
+  },
+  heroFooterRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  heroActionPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: MIN_TOUCH_TARGET,
+    borderRadius: radii.md,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  heroActionText: {
+    fontSize: typography.sizes.xs,
+    color: colors.primary,
   },
   quickRow: {
     flexDirection: 'row',

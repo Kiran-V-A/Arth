@@ -23,7 +23,7 @@ import { getAuthProvider } from '@/src/services/auth';
 import { useFinanceStore } from '@/src/store/useFinanceStore';
 import { colors, getFontFamily, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/src/theme';
 
-const OCCUPATIONS: Array<{ id: OccupationType; icon: string }> = [
+const OCCUPATIONS: { id: OccupationType; icon: string }[] = [
   { id: 'delivery_rider', icon: 'moped' },
   { id: 'auto_driver', icon: 'rickshaw' },
   { id: 'street_vendor', icon: 'flower' },
