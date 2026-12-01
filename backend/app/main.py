@@ -43,7 +43,7 @@ from app.security import (
     client_ip,
     limiter,
 )
-from app.services.asr import get_asr_provider
+from app.services.asr import ASRError, get_asr_provider
 from app.services.forecaster import compute_income_forecast
 from app.services.intent import get_intent_extractor
 from app.services.sms import OtpDeliveryError, send_otp_sms
@@ -384,9 +384,18 @@ async def voice_parse(
 
     try:
         transcript = await get_asr_provider(mime).transcribe(audio_bytes, language=lang)
+    except ASRError as exc:
+        log.warning("ASR provider error: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Speech service unavailable ({exc})",
+        ) from None
     except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
         log.warning("ASR failed: %s", type(exc).__name__)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Speech service unavailable") from None
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Speech service unavailable ({type(exc).__name__})",
+        ) from None
     if not transcript.strip():
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="No speech detected")
     return await get_intent_extractor().extract(transcript.strip()[:500])

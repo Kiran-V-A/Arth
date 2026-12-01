@@ -71,19 +71,50 @@ class SarvamASRProvider(ASRProvider):
             return resp.json().get("transcript", "")
 
 
+class ASRError(Exception):
+    def __init__(self, status_code: int, message: str) -> None:
+        self.status_code = status_code
+        self.message = message
+        super().__init__(f"HTTP {status_code}: {message}")
+
+
 class GeminiASRProvider(ASRProvider):
     """Speech-to-text using Gemini multimodal audio understanding (requires GEMINI_API_KEY)."""
 
     def __init__(self, mime_type: str = "audio/mp4") -> None:
         self.mime_type = mime_type
 
+    async def _discover_flash_model(self) -> str | None:
+        url = "https://generativelanguage.googleapis.com/v1beta/models"
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(url, headers={"x-goog-api-key": settings.clean_gemini_api_key})
+            if resp.status_code >= 400:
+                return None
+            models = resp.json().get("models", [])
+        candidates = [
+            m.get("name", "").removeprefix("models/")
+            for m in models
+            if "generateContent" in m.get("supportedGenerationMethods", [])
+            and "flash" in m.get("name", "").lower()
+            and "tts" not in m.get("name", "").lower()
+            and "image" not in m.get("name", "").lower()
+        ]
+        # Prefer stable non-lite 2.5 / 2.0 / 3 flash models first.
+        candidates.sort(key=lambda n: ("lite" in n, "preview" in n, "exp" in n, n))
+        return candidates[0] if candidates else None
+
     async def _call_gemini(self, model: str, payload: dict) -> dict:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=25.0) as client:
             resp = await client.post(url, json=payload, headers={"x-goog-api-key": settings.clean_gemini_api_key})
             if resp.status_code >= 400:
-                log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, resp.text[:300])
-            resp.raise_for_status()
+                err_msg = ""
+                try:
+                    err_msg = str(resp.json().get("error", {}).get("message", ""))[:180]
+                except Exception:
+                    err_msg = resp.text[:180]
+                log.warning("Gemini ASR %s returned %s: %s", model, resp.status_code, err_msg)
+                raise ASRError(resp.status_code, err_msg or "Gemini request failed")
             return resp.json()
 
     async def transcribe(self, audio_bytes: bytes, language: str = "kn") -> str:
@@ -101,7 +132,7 @@ class GeminiASRProvider(ASRProvider):
                     "role": "user",
                     "parts": [
                         {"text": prompt},
-                        {"inline_data": {"mime_type": self.mime_type, "data": base64.b64encode(audio_bytes).decode("ascii")}},
+                        {"inlineData": {"mimeType": self.mime_type, "data": base64.b64encode(audio_bytes).decode("ascii")}},
                     ],
                 }
             ],
@@ -109,9 +140,13 @@ class GeminiASRProvider(ASRProvider):
         }
         try:
             data = await self._call_gemini(settings.gemini_model, payload)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code in (400, 404) and settings.gemini_model != "gemini-2.0-flash":
-                data = await self._call_gemini("gemini-2.0-flash", payload)
+        except ASRError as exc:
+            if exc.status_code == 404:
+                alt = await self._discover_flash_model()
+                if alt and alt != settings.gemini_model:
+                    data = await self._call_gemini(alt, payload)
+                else:
+                    raise
             else:
                 raise
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
